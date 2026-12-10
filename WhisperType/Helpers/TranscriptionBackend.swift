@@ -23,7 +23,7 @@ enum TranscriptionBackend: String, CaseIterable, Identifiable {
     var title: String {
         switch self {
         case .groqWhisper: return "Whisper on Groq"
-        case .openRouterCohere: return "Cohere Transcribe 2 on OpenRouter"
+        case .openRouterCohere: return "Cohere Transcribe 2 Nano on OpenRouter"
         }
     }
 

@@ -30,7 +30,7 @@ struct UploadOptions {
 private let groqTranscriptionsURL = URL(string: "https://api.groq.com/openai/v1/audio/transcriptions")!
 private let groqModel = "whisper-large-v3"
 private let openRouterTranscriptionsURL = URL(string: "https://openrouter.ai/api/v1/audio/transcriptions")!
-private let openRouterCohereModel = "cohere/transcribe-2"
+private let openRouterCohereModel = "cohere/transcribe-2-nano"
 
 private func makeUploadSession(timeout: TimeInterval) -> URLSession {
     let configuration = URLSessionConfiguration.ephemeral
