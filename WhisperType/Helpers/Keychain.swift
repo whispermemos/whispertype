@@ -2,19 +2,21 @@ import Foundation
 import Security
 
 /*
- * Stores the user's Groq API key in the Keychain instead of UserDefaults, which is plain text on disk.
- * Used by the API Key preferences tab to save the key and by Uploading.swift to authorize requests.
+ * Stores the user's API keys (one per transcription backend) in the Keychain instead of UserDefaults,
+ * which is plain text on disk. Each backend has its own Keychain account, see TranscriptionBackend.swift.
  * Saving an empty string deletes the key.
  */
 
-private let groqApiKeyQuery: [String: Any] = [
-    kSecClass as String: kSecClassGenericPassword,
-    kSecAttrService as String: Bundle.main.bundleIdentifier ?? "WhisperType",
-    kSecAttrAccount as String: "groqApiKey",
-]
+private func apiKeyQuery(account: String) -> [String: Any] {
+    [
+        kSecClass as String: kSecClassGenericPassword,
+        kSecAttrService as String: Bundle.main.bundleIdentifier ?? "WhisperType",
+        kSecAttrAccount as String: account,
+    ]
+}
 
-func loadGroqApiKey() -> String? {
-    var query = groqApiKeyQuery
+func loadApiKey(account: String) -> String? {
+    var query = apiKeyQuery(account: account)
     query[kSecReturnData as String] = true
     query[kSecMatchLimit as String] = kSecMatchLimitOne
 
@@ -26,15 +28,16 @@ func loadGroqApiKey() -> String? {
     return String(data: data, encoding: .utf8)
 }
 
-func saveGroqApiKey(_ key: String) {
-    SecItemDelete(groqApiKeyQuery as CFDictionary)
+func saveApiKey(_ key: String, account: String) {
+    let query = apiKeyQuery(account: account)
+    SecItemDelete(query as CFDictionary)
 
     guard !key.isEmpty else { return }
 
-    var item = groqApiKeyQuery
+    var item = query
     item[kSecValueData as String] = Data(key.utf8)
     let status = SecItemAdd(item as CFDictionary, nil)
     if status != errSecSuccess {
-        print("Failed to save Groq API key to Keychain: \(status)")
+        print("Failed to save \(account) to Keychain: \(status)")
     }
 }

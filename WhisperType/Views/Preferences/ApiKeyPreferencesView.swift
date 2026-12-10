@@ -1,60 +1,33 @@
 import SwiftUI
 
 /*
- * Settings tab where the user enters their own Groq API key, which WhisperType uses to transcribe recordings.
- * The key lives in the Keychain (see Keychain.swift); this view loads it on appear and saves it on demand.
+ * Settings tab where the user picks the transcription model and enters its API key.
+ * The form itself lives in ApiKeyForm.swift. Every change saves right away, so the model shown
+ * here is always the one dictation uses. Warns when the picked model has no key yet.
  */
 
 struct ApiKeyPreferencesView: View {
-    @State private var apiKey = ""
-    @State private var isSaved = false
-
-    private let labelWidth: CGFloat = 100
+    @State private var formState = ApiKeyFormState()
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            HStack {
-                Text("Groq API key:")
-                    .frame(width: labelWidth, alignment: .leading)
+            ApiKeyForm(state: $formState)
+                .onChange(of: formState.backend) { formState.save() }
+                .onChange(of: formState.keys) { formState.save() }
 
-                SecureField("gsk_…", text: $apiKey)
-                    .textFieldStyle(.roundedBorder)
-                    .onSubmit(save)
-                    .onChange(of: apiKey) { isSaved = false }
-            }
-
-            HStack {
-                Text("").frame(width: labelWidth, alignment: .leading)
-
-                Button("Save", action: save)
-                    .buttonStyle(.borderedProminent)
-
-                if isSaved {
-                    Label("Saved", systemImage: "checkmark.circle.fill")
-                        .foregroundColor(.green)
-                }
+            if !formState.hasSelectedKey {
+                Label("Add a \(formState.backend.providerName) API key to dictate with this model.", systemImage: "exclamationmark.triangle.fill")
+                    .foregroundColor(.orange)
             }
 
             Divider()
 
-            VStack(alignment: .leading, spacing: 8) {
-                Text("WhisperType sends your recordings directly to Groq for transcription, using your own API key. Groq bills your account for usage.")
-                    .foregroundColor(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-
-                Link("Get an API key at console.groq.com", destination: URL(string: "https://console.groq.com/keys")!)
-            }
+            Text("WhisperType sends your recordings directly to \(formState.backend.providerName) for transcription, using your own API key. \(formState.backend.providerName) bills your account for usage.")
+                .foregroundColor(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .padding(20)
-        .onAppear {
-            apiKey = loadGroqApiKey() ?? ""
-        }
-    }
-
-    private func save() {
-        saveGroqApiKey(apiKey.trimmingCharacters(in: .whitespacesAndNewlines))
-        isSaved = true
     }
 }
 
