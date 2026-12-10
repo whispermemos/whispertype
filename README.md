@@ -40,7 +40,7 @@ On first launch WhisperType walks you through:
 
 Debug builds use the bundle ID `com.whispermemos.WhisperType.debug`, so they can be installed next to a release build.
 
-Swift packages resolve automatically. Voice activity detection uses [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) with the Silero VAD model; both are checked into the repo (`sherpa-onnx.xcframework`, `Models/`).
+Swift packages resolve automatically. Voice activity detection runs the Silero VAD model with [mlx-audio-swift](https://github.com/Blaizzy/mlx-audio-swift); the MLX weights are checked into the repo (`Models/silero-vad`).
 
 ### Releases
 

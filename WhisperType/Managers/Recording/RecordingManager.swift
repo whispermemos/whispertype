@@ -47,7 +47,7 @@ class RecordingManager: ObservableObject {
     // Audio stuff
     private var engine: RecordingEngine?
     private let vadSampleChunker: SampleChunker
-    private var vad: SherpaVAD?
+    private var vad: SpeechPauseDetector?
     private let systemAudioVolumeController = SystemAudioVolumeController()
 
     // Threads
@@ -85,7 +85,7 @@ class RecordingManager: ObservableObject {
             self?.startNewParagraph()
         }
 
-        self.vad = try? SherpaVAD()
+        self.vad = try? SpeechPauseDetector()
 
         self.vad?.onFinishSpeaking = { [weak self] in
             self?.handleFinishedSpeaking()
@@ -317,7 +317,7 @@ class RecordingManager: ObservableObject {
 
         print("📦 Uploading block \(number) at \(url) with size: \(data.length / 1024) KB")
 
-        let result = await uploadingManager.uploadRecording(blockNumber: number, audioData: data)
+        let result = await uploadingManager.uploadRecording(blockNumber: number, audioURL: url, audioData: data)
 
         handleUploadFinished(
             result, sessionId: sessionId, blockNumber: number, shouldPaste: shouldPaste)

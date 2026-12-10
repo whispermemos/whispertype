@@ -2,8 +2,8 @@ import Foundation
 
 /*
  * Sends one audio block to the transcription backend the user picked (see TranscriptionBackend.swift).
- * Groq gets the m4a block as a multipart upload. OpenRouter (Cohere) gets JSON with base64 audio.
- * Retries once on failure.
+ * Groq gets the m4a block as a multipart upload and is retried once on failure.
+ * The local backend skips the network and runs Cohere on this Mac (LocalCohere.swift).
  */
 
 struct TranscriptionResult {
@@ -22,6 +22,7 @@ enum TranscriptionError: LocalizedError {
 }
 
 struct UploadOptions {
+    let audioURL: URL
     let audioData: NSData
     let language: String
     let prompt: String?
@@ -29,8 +30,6 @@ struct UploadOptions {
 
 private let groqTranscriptionsURL = URL(string: "https://api.groq.com/openai/v1/audio/transcriptions")!
 private let groqModel = "whisper-large-v3"
-private let openRouterTranscriptionsURL = URL(string: "https://openrouter.ai/api/v1/audio/transcriptions")!
-private let openRouterCohereModel = "cohere/transcribe-2-nano"
 
 private func makeUploadSession(timeout: TimeInterval) -> URLSession {
     let configuration = URLSessionConfiguration.ephemeral
@@ -47,8 +46,13 @@ private func makeUploadSession(timeout: TimeInterval) -> URLSession {
 
 func uploadRecording(options: UploadOptions) async throws -> TranscriptionResult {
     let backend = TranscriptionBackend.selected
+    if backend == .localCohere {
+        let text = try await LocalCohere.shared.transcribe(audioURL: options.audioURL, language: options.language)
+        return TranscriptionResult(segmentTranscript: text)
+    }
+
     guard let apiKey = backend.apiKey else {
-        throw TranscriptionError.error("Add your \(backend.providerName) API key in Settings → API Key")
+        throw TranscriptionError.error("Add your \(backend.providerName) API key in Settings → Model")
     }
 
     let maxAttempts = 2
@@ -56,7 +60,7 @@ func uploadRecording(options: UploadOptions) async throws -> TranscriptionResult
 
     for attempt in 1...maxAttempts {
         do {
-            let request = try makeRequest(backend: backend, options: options, apiKey: apiKey)
+            let request = makeGroqRequest(options: options, apiKey: apiKey)
             return try await performUpload(request: request, providerName: backend.providerName)
         } catch {
             lastError = error
@@ -68,15 +72,6 @@ func uploadRecording(options: UploadOptions) async throws -> TranscriptionResult
     }
 
     throw lastError ?? TranscriptionError.error("Maximum retry attempts exceeded")
-}
-
-private func makeRequest(backend: TranscriptionBackend, options: UploadOptions, apiKey: String) throws -> URLRequest {
-    switch backend {
-    case .groqWhisper:
-        return makeGroqRequest(options: options, apiKey: apiKey)
-    case .openRouterCohere:
-        return try makeOpenRouterRequest(options: options, apiKey: apiKey)
-    }
 }
 
 private func makeBaseRequest(url: URL, apiKey: String, timeout: TimeInterval) -> URLRequest {
@@ -104,24 +99,6 @@ private func makeGroqRequest(options: UploadOptions, apiKey: String) -> URLReque
 
     request.httpBody = makeMultipartBody(
         boundary: boundary, fields: fields, audioData: options.audioData as Data)
-    return request
-}
-
-// Cohere ignores the prompt, so custom spellings don't apply here.
-// OpenRouter rejects "m4a" for Cohere, but the same m4a bytes labeled "mp3" transcribe fine.
-private func makeOpenRouterRequest(options: UploadOptions, apiKey: String) throws -> URLRequest {
-    var request = makeBaseRequest(url: openRouterTranscriptionsURL, apiKey: apiKey, timeout: 15)
-    request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-
-    var body: [String: Any] = [
-        "model": openRouterCohereModel,
-        "input_audio": ["data": (options.audioData as Data).base64EncodedString(), "format": "mp3"],
-    ]
-    if options.language != "auto" {
-        body["language"] = options.language
-    }
-
-    request.httpBody = try JSONSerialization.data(withJSONObject: body)
     return request
 }
 

@@ -48,6 +48,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         setupMenuBarIconObserver()
         setupDarkIconObserver()
         globalUpdateManager.start()
+
+        if TranscriptionBackend.selected == .localCohere {
+            LocalCohere.shared.preload()
+        }
         
         // Always create the welcome window
         createWelcomeWindow()

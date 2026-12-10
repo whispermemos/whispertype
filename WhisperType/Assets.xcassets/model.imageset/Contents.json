@@ -1,12 +1,12 @@
 {
   "images" : [
     {
-      "filename" : "apikey@1x.png",
+      "filename" : "model@1x.png",
       "idiom" : "universal",
       "scale" : "1x"
     },
     {
-      "filename" : "apikey@2x.png",
+      "filename" : "model@2x.png",
       "idiom" : "universal",
       "scale" : "2x"
     },

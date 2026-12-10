@@ -8,14 +8,15 @@
 
 /* Begin PBXBuildFile section */
 		A10000000000000000000003 /* Sparkle in Frameworks */ = {isa = PBXBuildFile; productRef = A10000000000000000000002 /* Sparkle */; };
+		A20000000000000000000003 /* MLXAudioSTT in Frameworks */ = {isa = PBXBuildFile; productRef = A20000000000000000000002 /* MLXAudioSTT */; };
+		A20000000000000000000005 /* MLXAudioCore in Frameworks */ = {isa = PBXBuildFile; productRef = A20000000000000000000004 /* MLXAudioCore */; };
+		A20000000000000000000007 /* MLXAudioVAD in Frameworks */ = {isa = PBXBuildFile; productRef = A20000000000000000000006 /* MLXAudioVAD */; };
 		997A5D5C2D1ABDC8008FD243 /* Lottie in Frameworks */ = {isa = PBXBuildFile; productRef = 997A5D5B2D1ABDC8008FD243 /* Lottie */; };
 		997A5D652D1AC5DE008FD243 /* Loader2.json in Resources */ = {isa = PBXBuildFile; fileRef = 997A5D642D1AC5DE008FD243 /* Loader2.json */; };
 		998098AD2D39386E00E07F5F /* LaunchAtLogin in Frameworks */ = {isa = PBXBuildFile; productRef = 998098AC2D39386E00E07F5F /* LaunchAtLogin */; };
 		998099BE2D3E364800E07F5F /* HotKey in Frameworks */ = {isa = PBXBuildFile; productRef = 998099BD2D3E364800E07F5F /* HotKey */; };
-		99877DBA2D44C840002CDF94 /* sherpa-onnx.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = 99877DB42D44C62C002CDF94 /* sherpa-onnx.xcframework */; };
-		99877E352D44C994002CDF94 /* silero_vad_v5.onnx in Resources */ = {isa = PBXBuildFile; fileRef = 99877E342D44C994002CDF94 /* silero_vad_v5.onnx */; };
+		99877E352D44C994002CDF94 /* silero-vad in Resources */ = {isa = PBXBuildFile; fileRef = 99877E342D44C994002CDF94 /* silero-vad */; };
 		99A42B022D26E3B400F7070D /* SimplyCoreAudio in Frameworks */ = {isa = PBXBuildFile; productRef = 99A42B012D26E3B400F7070D /* SimplyCoreAudio */; };
-		99B2440A2D759A1500F284E0 /* onnxruntime in Frameworks */ = {isa = PBXBuildFile; productRef = 99B244092D759A1500F284E0 /* onnxruntime */; };
 		99C0B8E12D5CD79600A02EB4 /* AudioKit in Frameworks */ = {isa = PBXBuildFile; productRef = 99C0B8E02D5CD79600A02EB4 /* AudioKit */; };
 		99C450CD2D0C426F003C3C42 /* KeyboardShortcuts in Frameworks */ = {isa = PBXBuildFile; productRef = 99C450CC2D0C426F003C3C42 /* KeyboardShortcuts */; };
 /* End PBXBuildFile section */
@@ -33,8 +34,7 @@
 /* Begin PBXFileReference section */
 		99130E562D6F01D900F2F43E /* WhisperTypeTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = WhisperTypeTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		997A5D642D1AC5DE008FD243 /* Loader2.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = Loader2.json; sourceTree = "<group>"; };
-		99877DB42D44C62C002CDF94 /* sherpa-onnx.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; path = "sherpa-onnx.xcframework"; sourceTree = "<group>"; };
-		99877E342D44C994002CDF94 /* silero_vad_v5.onnx */ = {isa = PBXFileReference; lastKnownFileType = file; path = silero_vad_v5.onnx; sourceTree = "<group>"; };
+		99877E342D44C994002CDF94 /* silero-vad */ = {isa = PBXFileReference; lastKnownFileType = folder; path = "silero-vad"; sourceTree = "<group>"; };
 		99C450B62D0C2518003C3C42 /* WhisperType.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = WhisperType.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
@@ -79,12 +79,13 @@
 			buildActionMask = 2147483647;
 			files = (
 				A10000000000000000000003 /* Sparkle in Frameworks */,
+				A20000000000000000000003 /* MLXAudioSTT in Frameworks */,
+				A20000000000000000000005 /* MLXAudioCore in Frameworks */,
+				A20000000000000000000007 /* MLXAudioVAD in Frameworks */,
 				998099BE2D3E364800E07F5F /* HotKey in Frameworks */,
 				998098AD2D39386E00E07F5F /* LaunchAtLogin in Frameworks */,
 				99A42B022D26E3B400F7070D /* SimplyCoreAudio in Frameworks */,
 				99C0B8E12D5CD79600A02EB4 /* AudioKit in Frameworks */,
-				99B2440A2D759A1500F284E0 /* onnxruntime in Frameworks */,
-				99877DBA2D44C840002CDF94 /* sherpa-onnx.xcframework in Frameworks */,
 				99C450CD2D0C426F003C3C42 /* KeyboardShortcuts in Frameworks */,
 				997A5D5C2D1ABDC8008FD243 /* Lottie in Frameworks */,
 			);
@@ -104,7 +105,7 @@
 		997A5D782D1D2D43008FD243 /* Models */ = {
 			isa = PBXGroup;
 			children = (
-				99877E342D44C994002CDF94 /* silero_vad_v5.onnx */,
+				99877E342D44C994002CDF94 /* silero-vad */,
 			);
 			path = Models;
 			sourceTree = "<group>";
@@ -117,7 +118,6 @@
 				99130E572D6F01D900F2F43E /* WhisperTypeTests */,
 				99C450B72D0C2518003C3C42 /* Products */,
 				99C450B82D0C2518003C3C42 /* WhisperType */,
-				99877DB42D44C62C002CDF94 /* sherpa-onnx.xcframework */,
 			);
 			sourceTree = "<group>";
 		};
@@ -172,13 +172,15 @@
 			name = WhisperType;
 			packageProductDependencies = (
 				A10000000000000000000002 /* Sparkle */,
+				A20000000000000000000002 /* MLXAudioSTT */,
+				A20000000000000000000004 /* MLXAudioCore */,
+				A20000000000000000000006 /* MLXAudioVAD */,
 				99C450CC2D0C426F003C3C42 /* KeyboardShortcuts */,
 				997A5D5B2D1ABDC8008FD243 /* Lottie */,
 				99A42B012D26E3B400F7070D /* SimplyCoreAudio */,
 				998098AC2D39386E00E07F5F /* LaunchAtLogin */,
 				998099BD2D3E364800E07F5F /* HotKey */,
 				99C0B8E02D5CD79600A02EB4 /* AudioKit */,
-				99B244092D759A1500F284E0 /* onnxruntime */,
 			);
 			productName = WhisperType;
 			productReference = 99C450B62D0C2518003C3C42 /* WhisperType.app */;
@@ -214,13 +216,13 @@
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
 				A10000000000000000000001 /* XCRemoteSwiftPackageReference "Sparkle" */,
+				A20000000000000000000001 /* XCRemoteSwiftPackageReference "mlx-audio-swift" */,
 				99C450CB2D0C426F003C3C42 /* XCRemoteSwiftPackageReference "KeyboardShortcuts" */,
 				997A5D5A2D1ABDC8008FD243 /* XCRemoteSwiftPackageReference "lottie-spm" */,
 				99A42B002D26E3B400F7070D /* XCRemoteSwiftPackageReference "SimplyCoreAudio" */,
 				998098AB2D39386E00E07F5F /* XCRemoteSwiftPackageReference "LaunchAtLogin-Modern" */,
 				998099BC2D3E364800E07F5F /* XCRemoteSwiftPackageReference "HotKey" */,
 				99C0B8DF2D5CD79600A02EB4 /* XCRemoteSwiftPackageReference "AudioKit" */,
-				99B244082D759A1500F284E0 /* XCRemoteSwiftPackageReference "onnxruntime-swift-package-manager" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 99C450B72D0C2518003C3C42 /* Products */;
@@ -246,7 +248,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				997A5D652D1AC5DE008FD243 /* Loader2.json in Resources */,
-				99877E352D44C994002CDF94 /* silero_vad_v5.onnx in Resources */,
+				99877E352D44C994002CDF94 /* silero-vad in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -462,7 +464,6 @@
 				PRODUCT_BUNDLE_IDENTIFIER = com.whispermemos.WhisperType.debug;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
-				SWIFT_OBJC_BRIDGING_HEADER = "$(PROJECT_DIR)/$(PROJECT_NAME)/BridgingHeader.h";
 				SWIFT_VERSION = 5.0;
 				VERSIONING_SYSTEM = "apple-generic";
 			};
@@ -500,7 +501,6 @@
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
 				SWIFT_EMIT_LOC_STRINGS = YES;
-				SWIFT_OBJC_BRIDGING_HEADER = "$(PROJECT_DIR)/$(PROJECT_NAME)/BridgingHeader.h";
 				SWIFT_VERSION = 5.0;
 				VERSIONING_SYSTEM = "apple-generic";
 			};
@@ -539,6 +539,14 @@
 /* End XCConfigurationList section */
 
 /* Begin XCRemoteSwiftPackageReference section */
+		A20000000000000000000001 /* XCRemoteSwiftPackageReference "mlx-audio-swift" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/Blaizzy/mlx-audio-swift";
+			requirement = {
+				kind = upToNextMinorVersion;
+				minimumVersion = 0.2.2;
+			};
+		};
 		A10000000000000000000001 /* XCRemoteSwiftPackageReference "Sparkle" */ = {
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/sparkle-project/Sparkle";
@@ -579,14 +587,6 @@
 				minimumVersion = 4.1.1;
 			};
 		};
-		99B244082D759A1500F284E0 /* XCRemoteSwiftPackageReference "onnxruntime-swift-package-manager" */ = {
-			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/microsoft/onnxruntime-swift-package-manager.git";
-			requirement = {
-				kind = upToNextMajorVersion;
-				minimumVersion = 1.20.0;
-			};
-		};
 		99C0B8DF2D5CD79600A02EB4 /* XCRemoteSwiftPackageReference "AudioKit" */ = {
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/AudioKit/AudioKit.git";
@@ -606,6 +606,21 @@
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
+		A20000000000000000000006 /* MLXAudioVAD */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = A20000000000000000000001 /* XCRemoteSwiftPackageReference "mlx-audio-swift" */;
+			productName = MLXAudioVAD;
+		};
+		A20000000000000000000002 /* MLXAudioSTT */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = A20000000000000000000001 /* XCRemoteSwiftPackageReference "mlx-audio-swift" */;
+			productName = MLXAudioSTT;
+		};
+		A20000000000000000000004 /* MLXAudioCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = A20000000000000000000001 /* XCRemoteSwiftPackageReference "mlx-audio-swift" */;
+			productName = MLXAudioCore;
+		};
 		A10000000000000000000002 /* Sparkle */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = A10000000000000000000001 /* XCRemoteSwiftPackageReference "Sparkle" */;
@@ -630,11 +645,6 @@
 			isa = XCSwiftPackageProductDependency;
 			package = 99A42B002D26E3B400F7070D /* XCRemoteSwiftPackageReference "SimplyCoreAudio" */;
 			productName = SimplyCoreAudio;
-		};
-		99B244092D759A1500F284E0 /* onnxruntime */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = 99B244082D759A1500F284E0 /* XCRemoteSwiftPackageReference "onnxruntime-swift-package-manager" */;
-			productName = onnxruntime;
 		};
 		99C0B8E02D5CD79600A02EB4 /* AudioKit */ = {
 			isa = XCSwiftPackageProductDependency;

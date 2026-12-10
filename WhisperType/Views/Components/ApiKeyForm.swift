@@ -5,7 +5,8 @@ import SwiftUI
  * Model picker plus API key field, shared by onboarding (ApiKeyStepView) and Settings (ApiKeyPreferencesView).
  * ApiKeyFormState keeps a key for every backend, so switching the picker shows that backend's own key
  * and saving stores all of them. Onboarding saves on Continue; Settings saves on every change. The key field is a plain, visible, multi-line text area that wraps
- * on any character, because API keys are long and have no spaces.
+ * on any character, because API keys are long and have no spaces. The local model needs no key, so it shows
+ * its download status instead (LocalCohereStatusView.swift), and saving starts the download.
  */
 
 struct ApiKeyFormState {
@@ -18,14 +19,17 @@ struct ApiKeyFormState {
         set { keys[backend] = newValue }
     }
 
-    var hasSelectedKey: Bool {
-        !trimmed(selectedKey).isEmpty
+    var isComplete: Bool {
+        !backend.needsApiKey || !trimmed(selectedKey).isEmpty
     }
 
     func save() {
         TranscriptionBackend.selected = backend
         for (backend, key) in keys {
             backend.saveApiKey(trimmed(key))
+        }
+        if backend == .localCohere {
+            LocalCohere.shared.preload()
         }
     }
 
@@ -45,14 +49,20 @@ struct ApiKeyForm: View {
                 }
             }
 
-            VStack(alignment: .leading, spacing: 4) {
-                Text("\(state.backend.providerName) API key:")
+            if state.backend.needsApiKey {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("\(state.backend.providerName) API key:")
 
-                KeyTextArea(text: $state.selectedKey, placeholder: state.backend.keyPlaceholder)
-                    .frame(height: 64)
+                    KeyTextArea(text: $state.selectedKey, placeholder: state.backend.keyPlaceholder)
+                        .frame(height: 64)
 
-                Link(state.backend.keysLinkTitle, destination: state.backend.keysURL)
-                    .font(.footnote)
+                    if let keysURL = state.backend.keysURL {
+                        Link(state.backend.keysLinkTitle, destination: keysURL)
+                            .font(.footnote)
+                    }
+                }
+            } else {
+                LocalCohereStatusView(state: LocalCohereStatus.shared.state, progress: LocalCohereStatus.shared.downloadProgress)
             }
         }
     }

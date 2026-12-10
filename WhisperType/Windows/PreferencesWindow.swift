@@ -3,10 +3,10 @@ import SwiftUI
 struct PreferencesWindow: View {
     enum Tab {
         case general
+        case model
         case paragraphs
         case spelling
         case history
-        case apiKey
         case updates
     }
 
@@ -19,6 +19,12 @@ struct PreferencesWindow: View {
                     Label("General", image: "general")
                 }
                 .tag(Tab.general)
+
+            ApiKeyPreferencesView()
+                .tabItem {
+                    Label("Model", image: "model")
+                }
+                .tag(Tab.model)
 
             ParagraphsPreferencesView()
                 .tabItem {
@@ -37,12 +43,6 @@ struct PreferencesWindow: View {
                     Label("History", image: "history")
                 }
                 .tag(Tab.history)
-
-            ApiKeyPreferencesView()
-                .tabItem {
-                    Label("API Key", image: "apikey")
-                }
-                .tag(Tab.apiKey)
 
             UpdatesPreferencesView(updates: globalUpdateManager)
                 .tabItem {
