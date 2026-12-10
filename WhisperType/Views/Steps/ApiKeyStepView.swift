@@ -17,7 +17,7 @@ struct ApiKeyStepView: View {
             VStack(spacing: 20) {
                 SetupTitle(title: "API Key")
 
-                Text("WhisperType transcribes your recordings with the model you pick, using your own API key.")
+                Text("WhisperType transcribes your recordings with the model you pick: in the cloud with your own API key, or right on this Mac.")
                     .multilineTextAlignment(.center)
                     .foregroundColor(.secondary)
 
@@ -33,14 +33,14 @@ struct ApiKeyStepView: View {
 
                 Spacer()
 
-                ContinueButton(action: save, isDisabled: !formState.hasSelectedKey)
+                ContinueButton(action: save, isDisabled: !formState.isComplete)
             }
             .padding(.horizontal)
         }
     }
 
     private func save() {
-        guard formState.hasSelectedKey else { return }
+        guard formState.isComplete else { return }
         formState.save()
         onContinue()
     }

@@ -16,7 +16,7 @@ When adding a new key, add it to the `UserDefaultsKeys` struct first.
 
 ## Transcription
 
-Audio blocks are sent directly to Groq (`WhisperType/Helpers/Uploading.swift`) using the user's own API key, stored in the Keychain (`WhisperType/Helpers/Keychain.swift`). The app has no backend of its own.
+The user picks a backend in `WhisperType/Helpers/TranscriptionBackend.swift`. Cloud backends (Groq, OpenRouter) get audio blocks directly from `WhisperType/Helpers/Uploading.swift`, using the user's own API key stored in the Keychain (`WhisperType/Helpers/Keychain.swift`). The local backend runs Cohere Transcribe 2 Nano on the Mac with mlx-audio-swift (`WhisperType/Helpers/LocalCohere.swift`). The app has no backend of its own.
 
 ## Build & Deploy
 

@@ -15,7 +15,7 @@ enum UploadResult {
 class UploadingManager {
     private var activeTasks = Set<Task<Void, Never>>()
 
-    func uploadRecording(blockNumber: Int, audioData: NSData) async -> UploadResult {
+    func uploadRecording(blockNumber: Int, audioURL: URL, audioData: NSData) async -> UploadResult {
         let selectedLanguage =
             UserDefaults.standard.string(forKey: UserDefaultsKeys.selectedLanguageCode) ?? "auto"
 
@@ -24,6 +24,7 @@ class UploadingManager {
         let prompt = customSpellings.isEmpty ? nil : "Glossary: " + customSpellings.joined(separator: ", ")
 
         let options = UploadOptions(
+            audioURL: audioURL,
             audioData: audioData,
             language: selectedLanguage,
             prompt: prompt

@@ -2,13 +2,15 @@ import Foundation
 
 /*
  * The transcription backends the user can pick in Settings → API Key and in onboarding.
- * Each backend has its own API key in the Keychain, so switching back and forth keeps both keys.
+ * Each cloud backend has its own API key in the Keychain, so switching back and forth keeps both keys.
+ * The local backend runs Cohere on this Mac (LocalCohere.swift) and needs no key.
  * The picked backend is stored in UserDefaults; Uploading.swift reads it to decide where audio goes.
  */
 
 enum TranscriptionBackend: String, CaseIterable, Identifiable {
     case groqWhisper
     case openRouterCohere
+    case localCohere
 
     var id: String { rawValue }
 
@@ -24,6 +26,7 @@ enum TranscriptionBackend: String, CaseIterable, Identifiable {
         switch self {
         case .groqWhisper: return "Whisper on Groq"
         case .openRouterCohere: return "Cohere Transcribe 2 Nano on OpenRouter"
+        case .localCohere: return "Cohere Transcribe 2 Nano on this Mac"
         }
     }
 
@@ -31,20 +34,27 @@ enum TranscriptionBackend: String, CaseIterable, Identifiable {
         switch self {
         case .groqWhisper: return "Groq"
         case .openRouterCohere: return "OpenRouter"
+        case .localCohere: return "this Mac"
         }
+    }
+
+    var needsApiKey: Bool {
+        self != .localCohere
     }
 
     var keyPlaceholder: String {
         switch self {
         case .groqWhisper: return "gsk_…"
         case .openRouterCohere: return "sk-or-…"
+        case .localCohere: return ""
         }
     }
 
-    var keysURL: URL {
+    var keysURL: URL? {
         switch self {
         case .groqWhisper: return URL(string: "https://console.groq.com/keys")!
         case .openRouterCohere: return URL(string: "https://openrouter.ai/settings/keys")!
+        case .localCohere: return nil
         }
     }
 
@@ -52,21 +62,24 @@ enum TranscriptionBackend: String, CaseIterable, Identifiable {
         switch self {
         case .groqWhisper: return "Get an API key at console.groq.com"
         case .openRouterCohere: return "Get an API key at openrouter.ai"
+        case .localCohere: return ""
         }
     }
 
-    private var keychainAccount: String {
+    private var keychainAccount: String? {
         switch self {
         case .groqWhisper: return "groqApiKey"
         case .openRouterCohere: return "openRouterApiKey"
+        case .localCohere: return nil
         }
     }
 
     var apiKey: String? {
-        loadApiKey(account: keychainAccount)
+        keychainAccount.flatMap { loadApiKey(account: $0) }
     }
 
     func saveApiKey(_ key: String) {
+        guard let keychainAccount else { return }
         WhisperType.saveApiKey(key, account: keychainAccount)
     }
 }

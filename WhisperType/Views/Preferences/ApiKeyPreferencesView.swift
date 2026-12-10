@@ -15,19 +15,28 @@ struct ApiKeyPreferencesView: View {
                 .onChange(of: formState.backend) { formState.save() }
                 .onChange(of: formState.keys) { formState.save() }
 
-            if !formState.hasSelectedKey {
+            if !formState.isComplete {
                 Label("Add a \(formState.backend.providerName) API key to dictate with this model.", systemImage: "exclamationmark.triangle.fill")
                     .foregroundColor(.orange)
             }
 
             Divider()
 
-            Text("WhisperType sends your recordings directly to \(formState.backend.providerName) for transcription, using your own API key. \(formState.backend.providerName) bills your account for usage.")
+            Text(privacyNote)
                 .foregroundColor(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .padding(20)
+    }
+
+    private var privacyNote: String {
+        let providerName = formState.backend.providerName
+        if formState.backend.needsApiKey {
+            return "WhisperType sends your recordings directly to \(providerName) for transcription, using your own API key. \(providerName) bills your account for usage."
+        } else {
+            return "Your recordings never leave this Mac. The model runs on the Mac's GPU and costs nothing to use."
+        }
     }
 }
 

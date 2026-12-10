@@ -3,7 +3,8 @@ import Foundation
 /*
  * Sends one audio block to the transcription backend the user picked (see TranscriptionBackend.swift).
  * Groq gets the m4a block as a multipart upload. OpenRouter (Cohere) gets JSON with base64 audio.
- * Retries once on failure.
+ * The local backend skips the network and runs Cohere on this Mac (LocalCohere.swift).
+ * Cloud uploads retry once on failure.
  */
 
 struct TranscriptionResult {
@@ -22,6 +23,7 @@ enum TranscriptionError: LocalizedError {
 }
 
 struct UploadOptions {
+    let audioURL: URL
     let audioData: NSData
     let language: String
     let prompt: String?
@@ -47,6 +49,11 @@ private func makeUploadSession(timeout: TimeInterval) -> URLSession {
 
 func uploadRecording(options: UploadOptions) async throws -> TranscriptionResult {
     let backend = TranscriptionBackend.selected
+    if backend == .localCohere {
+        let text = try await LocalCohere.shared.transcribe(audioURL: options.audioURL, language: options.language)
+        return TranscriptionResult(segmentTranscript: text)
+    }
+
     guard let apiKey = backend.apiKey else {
         throw TranscriptionError.error("Add your \(backend.providerName) API key in Settings → API Key")
     }
@@ -76,6 +83,8 @@ private func makeRequest(backend: TranscriptionBackend, options: UploadOptions, 
         return makeGroqRequest(options: options, apiKey: apiKey)
     case .openRouterCohere:
         return try makeOpenRouterRequest(options: options, apiKey: apiKey)
+    case .localCohere:
+        preconditionFailure("The local backend doesn't make network requests")
     }
 }
 
