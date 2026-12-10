@@ -26,3 +26,7 @@ The app is distributed through GitHub only, not the App Store.
 - **Install dependencies**: `mise install && bundle install`
 - **Bump build number**: `bundle exec fastlane mac bump`
 - **Bump patch version**: `bundle exec fastlane mac bump_patch`
+
+## Installing a test build locally
+
+When asked to "install locally", "deploy locally" or put a build in Applications to try it, run `scripts/install-local.sh`. It builds a Developer ID-signed app and replaces `/Applications/WhisperType.app`. Never install a plain `xcodebuild build` or Debug build there: those are signed with "Apple Development", macOS then drops the Accessibility permission, and auto-paste silently stops working. Don't run a Debug build next to the installed app either.

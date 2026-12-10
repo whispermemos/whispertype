@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # Builds a Developer ID-signed, notarized WhisperType.dmg for GitHub releases.
-# Archives the Release scheme, exports it for Developer ID, notarizes and staples the app,
+# Archives and exports the Developer ID-signed app (export-app.sh), notarizes and staples it,
 # then wraps it in a DMG installer window (background with arrow, app and Applications icons)
 # and notarizes and staples the DMG too. The background art lives in scripts/dmg/.
 #
@@ -21,39 +21,7 @@ OUT="build/release"
 APP="$OUT/WhisperType.app"
 DMG="$OUT/WhisperType.dmg"
 
-rm -rf "$OUT"
-mkdir -p "$OUT"
-
-echo "==> Archiving"
-xcodebuild archive \
-    -project WhisperType.xcodeproj \
-    -scheme Release \
-    -configuration Release \
-    -destination "generic/platform=macOS" \
-    -derivedDataPath build/DerivedData \
-    -archivePath "$OUT/WhisperType.xcarchive" \
-    -allowProvisioningUpdates \
-    -quiet
-
-echo "==> Exporting for Developer ID"
-cat > "$OUT/ExportOptions.plist" <<EOF
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-<dict>
-    <key>method</key>
-    <string>developer-id</string>
-    <key>signingStyle</key>
-    <string>automatic</string>
-</dict>
-</plist>
-EOF
-xcodebuild -exportArchive \
-    -archivePath "$OUT/WhisperType.xcarchive" \
-    -exportPath "$OUT" \
-    -exportOptionsPlist "$OUT/ExportOptions.plist" \
-    -allowProvisioningUpdates \
-    -quiet
+scripts/export-app.sh "$OUT"
 
 echo "==> Notarizing app"
 ditto -c -k --keepParent "$APP" "$OUT/WhisperType.zip"
