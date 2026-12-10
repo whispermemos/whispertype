@@ -2,14 +2,14 @@ import Foundation
 
 /*
  * The transcription backends the user can pick in Settings → API Key and in onboarding.
- * Each cloud backend has its own API key in the Keychain, so switching back and forth keeps both keys.
- * The local backend runs Cohere on this Mac (LocalCohere.swift) and needs no key.
+ * Groq needs the user's API key, kept in the Keychain. The local backend runs Cohere on this Mac
+ * (LocalCohere.swift) and needs no key. People who had the removed OpenRouter Cohere backend
+ * picked get the local one, which is the same model.
  * The picked backend is stored in UserDefaults; Uploading.swift reads it to decide where audio goes.
  */
 
 enum TranscriptionBackend: String, CaseIterable, Identifiable {
     case groqWhisper
-    case openRouterCohere
     case localCohere
 
     var id: String { rawValue }
@@ -17,6 +17,9 @@ enum TranscriptionBackend: String, CaseIterable, Identifiable {
     static var selected: TranscriptionBackend {
         get {
             let rawValue = UserDefaults.standard.string(forKey: UserDefaultsKeys.transcriptionBackend) ?? ""
+            if rawValue == "openRouterCohere" {
+                return .localCohere
+            }
             return TranscriptionBackend(rawValue: rawValue) ?? .groqWhisper
         }
         set { UserDefaults.standard.set(newValue.rawValue, forKey: UserDefaultsKeys.transcriptionBackend) }
@@ -25,7 +28,6 @@ enum TranscriptionBackend: String, CaseIterable, Identifiable {
     var title: String {
         switch self {
         case .groqWhisper: return "Whisper on Groq"
-        case .openRouterCohere: return "Cohere Transcribe 2 Nano on OpenRouter"
         case .localCohere: return "Cohere Transcribe 2 Nano on this Mac"
         }
     }
@@ -33,7 +35,6 @@ enum TranscriptionBackend: String, CaseIterable, Identifiable {
     var providerName: String {
         switch self {
         case .groqWhisper: return "Groq"
-        case .openRouterCohere: return "OpenRouter"
         case .localCohere: return "this Mac"
         }
     }
@@ -45,7 +46,6 @@ enum TranscriptionBackend: String, CaseIterable, Identifiable {
     var keyPlaceholder: String {
         switch self {
         case .groqWhisper: return "gsk_…"
-        case .openRouterCohere: return "sk-or-…"
         case .localCohere: return ""
         }
     }
@@ -53,7 +53,6 @@ enum TranscriptionBackend: String, CaseIterable, Identifiable {
     var keysURL: URL? {
         switch self {
         case .groqWhisper: return URL(string: "https://console.groq.com/keys")!
-        case .openRouterCohere: return URL(string: "https://openrouter.ai/settings/keys")!
         case .localCohere: return nil
         }
     }
@@ -61,7 +60,6 @@ enum TranscriptionBackend: String, CaseIterable, Identifiable {
     var keysLinkTitle: String {
         switch self {
         case .groqWhisper: return "Get an API key at console.groq.com"
-        case .openRouterCohere: return "Get an API key at openrouter.ai"
         case .localCohere: return ""
         }
     }
@@ -69,7 +67,6 @@ enum TranscriptionBackend: String, CaseIterable, Identifiable {
     private var keychainAccount: String? {
         switch self {
         case .groqWhisper: return "groqApiKey"
-        case .openRouterCohere: return "openRouterApiKey"
         case .localCohere: return nil
         }
     }
