@@ -1,37 +1,28 @@
 import SwiftUI
 
 /*
- * Onboarding step that asks for the user's Groq API key, which transcription requires.
- * Saves the key to the Keychain on Continue; the same key can be changed later in Settings → API Key.
+ * Onboarding step that asks the user to pick a transcription model and enter its API key.
+ * Saves on Continue; both can be changed later in Settings → API Key.
  */
 
 struct ApiKeyStepView: View {
     let onBack: () -> Void
     let onContinue: () -> Void
-    @State private var apiKey = ""
-
-    private var trimmedApiKey: String {
-        apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
-    }
+    @State private var formState = ApiKeyFormState()
 
     var body: some View {
         VStack {
             Spacer()
 
             VStack(spacing: 20) {
-                SetupTitle(title: "Groq API Key")
+                SetupTitle(title: "API Key")
 
-                Text("WhisperType transcribes your recordings with Groq, using your own API key.")
+                Text("WhisperType transcribes your recordings with the model you pick, using your own API key.")
                     .multilineTextAlignment(.center)
                     .foregroundColor(.secondary)
 
-                SecureField("gsk_…", text: $apiKey)
-                    .textFieldStyle(.roundedBorder)
-                    .onSubmit(save)
+                ApiKeyForm(state: $formState)
                     .padding(.horizontal)
-
-                Link("Get an API key at console.groq.com", destination: URL(string: "https://console.groq.com/keys")!)
-                    .font(.footnote)
             }
             .padding(.horizontal)
 
@@ -42,18 +33,15 @@ struct ApiKeyStepView: View {
 
                 Spacer()
 
-                ContinueButton(action: save, isDisabled: trimmedApiKey.isEmpty)
+                ContinueButton(action: save, isDisabled: !formState.hasSelectedKey)
             }
             .padding(.horizontal)
-        }
-        .onAppear {
-            apiKey = loadGroqApiKey() ?? ""
         }
     }
 
     private func save() {
-        guard !trimmedApiKey.isEmpty else { return }
-        saveGroqApiKey(trimmedApiKey)
+        guard formState.hasSelectedKey else { return }
+        formState.save()
         onContinue()
     }
 }

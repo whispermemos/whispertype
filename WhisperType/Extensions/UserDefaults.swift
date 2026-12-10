@@ -24,6 +24,7 @@ struct UserDefaultsKeys {
     static let selectedLanguageCode = "selectedLanguageCode"
     static let showMenuBarIcon = "showMenuBarIcon"
     static let lowerSystemVolumeWhileRecording = "lowerSystemVolumeWhileRecording"
+    static let transcriptionBackend = "transcriptionBackend"
 }
 
 extension UserDefaults {
