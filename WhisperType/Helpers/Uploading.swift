@@ -52,7 +52,7 @@ func uploadRecording(options: UploadOptions) async throws -> TranscriptionResult
     }
 
     guard let apiKey = backend.apiKey else {
-        throw TranscriptionError.error("Add your \(backend.providerName) API key in Settings → API Key")
+        throw TranscriptionError.error("Add your \(backend.providerName) API key in Settings → Model")
     }
 
     let maxAttempts = 2

@@ -2,7 +2,7 @@ import SwiftUI
 
 /*
  * Onboarding step that asks the user to pick a transcription model and enter its API key.
- * Saves on Continue; both can be changed later in Settings → API Key.
+ * Saves on Continue; both can be changed later in Settings → Model.
  */
 
 struct ApiKeyStepView: View {
@@ -15,7 +15,7 @@ struct ApiKeyStepView: View {
             Spacer()
 
             VStack(spacing: 20) {
-                SetupTitle(title: "API Key")
+                SetupTitle(title: "Model")
 
                 Text("WhisperType transcribes your recordings with the model you pick: in the cloud with your own API key, or right on this Mac.")
                     .multilineTextAlignment(.center)

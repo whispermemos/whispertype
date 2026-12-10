@@ -6,7 +6,7 @@ struct PreferencesWindow: View {
         case paragraphs
         case spelling
         case history
-        case apiKey
+        case model
         case updates
     }
 
@@ -40,9 +40,9 @@ struct PreferencesWindow: View {
 
             ApiKeyPreferencesView()
                 .tabItem {
-                    Label("API Key", image: "apikey")
+                    Label("Model", image: "model")
                 }
-                .tag(Tab.apiKey)
+                .tag(Tab.model)
 
             UpdatesPreferencesView(updates: globalUpdateManager)
                 .tabItem {

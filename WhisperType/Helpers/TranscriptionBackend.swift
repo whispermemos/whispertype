@@ -1,7 +1,7 @@
 import Foundation
 
 /*
- * The transcription backends the user can pick in Settings → API Key and in onboarding.
+ * The transcription backends the user can pick in Settings → Model and in onboarding.
  * Groq needs the user's API key, kept in the Keychain. The local backend runs Cohere on this Mac
  * (LocalCohere.swift) and needs no key. People who had the removed OpenRouter Cohere backend
  * picked get the local one, which is the same model.
