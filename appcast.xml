@@ -6,6 +6,14 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     <channel>
         <title>WhisperType</title>
         <item>
+            <title>1.0.12</title>
+            <pubDate>Thu, 10 Dec 2026 13:04:53 +0100</pubDate>
+            <sparkle:version>42</sparkle:version>
+            <sparkle:shortVersionString>1.0.12</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>14.6</sparkle:minimumSystemVersion>
+            <enclosure url="https://github.com/whispermemos/whispertype/releases/download/v1.0.12/WhisperType.dmg" length="33903650" type="application/octet-stream" sparkle:edSignature="hY5UUzKcmRpFNdVbPvy6K2ax9ruYGIv96+wmEiCu2C+r2SWX+0zl+1VjUchFIA3QcoR6EK1/ZKgt7caLC0CmAA=="/>
+        </item>
+        <item>
             <title>1.0.11</title>
             <pubDate>Fri, 06 Nov 2026 10:14:08 +0100</pubDate>
             <sparkle:version>41</sparkle:version>
@@ -24,6 +32,6 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     </channel>
 </rss>
 <!-- sparkle-signatures:
-edSignature: /I4rdDjoJM/bkxmaGT0WZv5buO4yyZZVxKZ9lYb4FoOhjbWUfVdmmeZAwbllE/I3Hudf0ZKP6NKDgh6sQLhqAA==
-length: 1655
+edSignature: r2lEu3Ec8D3gnc4fGExIeb/oGUAM7rq7drD46haloPU8pm8vh+KdX1OfCOedn9prNUsiglH0giYu30GYDPN+Cw==
+length: 2265
 -->
