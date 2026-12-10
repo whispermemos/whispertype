@@ -4,6 +4,7 @@ import SwiftUI
  * Settings tab where the user picks the transcription model and enters its API key.
  * The form itself lives in ApiKeyForm.swift. Every change saves right away, so the model shown
  * here is always the one dictation uses. Warns when the picked model has no key yet.
+ * For the local model, a Show in Finder button in the bottom corner opens its downloaded folder.
  */
 
 struct ApiKeyPreferencesView: View {
@@ -25,6 +26,18 @@ struct ApiKeyPreferencesView: View {
             Text(privacyNote)
                 .foregroundColor(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
+
+            if formState.backend == .localCohere, let modelFolder = LocalCohereStatus.shared.modelFolder {
+                Spacer()
+
+                HStack {
+                    Spacer()
+
+                    Button("Show in Finder") {
+                        NSWorkspace.shared.activateFileViewerSelecting([modelFolder])
+                    }
+                }
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .padding(20)

@@ -1,4 +1,5 @@
 import Foundation
+import HuggingFace
 import MLXAudioCore
 import MLXAudioSTT
 
@@ -6,7 +7,7 @@ import MLXAudioSTT
  * Runs Cohere Transcribe 2 Nano on this Mac, for the "on this Mac" transcription backend.
  * Uses mlx-audio-swift on the GPU. The first use downloads the 4-bit model (about 365 MB) from
  * Hugging Face into the app's cache; after that it loads from disk. LocalCohereStatus tells the
- * Settings screen whether the model is downloading, ready or failed.
+ * Settings screen whether the model is downloading, ready or failed, and where its folder is.
  */
 
 private let localCohereModelRepo = "nativ-community/cohere-transcribe-2.0-nano-4bit"
@@ -23,6 +24,7 @@ final class LocalCohereStatus {
     }
 
     var state = State.notLoaded
+    var modelFolder: URL?
 }
 
 actor LocalCohere {
@@ -49,7 +51,12 @@ actor LocalCohere {
             return try await loadTask.value
         }
 
-        let task = Task { try await CohereTranscribe2Model.fromPretrained(localCohereModelRepo) }
+        let task = Task {
+            let folder = try await ModelUtils.resolveOrDownloadModel(
+                repoID: Repo.ID(rawValue: localCohereModelRepo)!, requiredExtension: "safetensors")
+            await MainActor.run { LocalCohereStatus.shared.modelFolder = folder }
+            return try await CohereTranscribe2Model.fromModelDirectory(folder)
+        }
         loadTask = task
         await setStatus(.loading)
 
