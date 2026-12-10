@@ -44,7 +44,7 @@ actor LocalCohere {
         let (_, audio) = try loadAudioArray(from: audioURL, sampleRate: 16000)
         let cohereLanguage = CohereTranscribe2Model.languages.contains(language) ? language : "auto"
         let parameters = STTGenerateParameters(maxTokens: 1024, temperature: 0, language: cohereLanguage)
-        let output = try model.generate(audio: audio, generationParameters: parameters, options: .init())
+        let output = try model.generate(audio: audio, generationParameters: parameters, options: .init(transcriptMode: .clean))
         return output.text.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
