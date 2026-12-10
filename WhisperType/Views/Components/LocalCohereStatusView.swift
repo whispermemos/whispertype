@@ -1,13 +1,14 @@
 import SwiftUI
 
 /*
- * Shows where the on-this-Mac Cohere model is: not downloaded yet, downloading, ready or failed.
- * Used by ApiKeyForm in place of the API key field when the local model is picked.
- * Pure view: the state comes from LocalCohereStatus.
+ * Shows where the on-this-Mac Cohere model is: not downloaded yet, downloading (with a progress bar),
+ * ready or failed. Used by ApiKeyForm in Settings and by the onboarding download step (ModelDownloadStepView).
+ * Pure view: the state and progress come from LocalCohereStatus.
  */
 
 struct LocalCohereStatusView: View {
     let state: LocalCohereStatus.State
+    let progress: Double
 
     var body: some View {
         switch state {
@@ -15,11 +16,12 @@ struct LocalCohereStatusView: View {
             Label("Downloads a 365 MB model the first time you use it.", systemImage: "arrow.down.circle")
                 .foregroundColor(.secondary)
         case .loading:
-            HStack(spacing: 6) {
-                ProgressView().controlSize(.small)
-                Text("Downloading and loading the model…")
+            VStack(alignment: .leading, spacing: 6) {
+                ProgressView(value: progress)
+                Text(progress < 1 ? "Downloading… \(Int(progress * 100))%" : "Getting the model ready…")
+                    .font(.footnote)
+                    .foregroundColor(.secondary)
             }
-            .foregroundColor(.secondary)
         case .ready:
             Label("Model ready.", systemImage: "checkmark.circle.fill")
                 .foregroundColor(.green)
@@ -32,10 +34,12 @@ struct LocalCohereStatusView: View {
 
 #Preview {
     VStack(alignment: .leading, spacing: 12) {
-        LocalCohereStatusView(state: .notLoaded)
-        LocalCohereStatusView(state: .loading)
-        LocalCohereStatusView(state: .ready)
-        LocalCohereStatusView(state: .failed("The network connection was lost."))
+        LocalCohereStatusView(state: .notLoaded, progress: 0)
+        LocalCohereStatusView(state: .loading, progress: 0.42)
+        LocalCohereStatusView(state: .loading, progress: 1)
+        LocalCohereStatusView(state: .ready, progress: 1)
+        LocalCohereStatusView(state: .failed("The network connection was lost."), progress: 0.3)
     }
     .padding()
+    .frame(width: 360)
 }

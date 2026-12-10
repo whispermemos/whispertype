@@ -12,6 +12,7 @@ enum OnboardingStep {
     case micPermission
     case accessibility
     case apiKey
+    case modelDownload
     case completion
 }
 
@@ -22,7 +23,12 @@ struct WelcomeWindow: View {
     @State private var micPermissionGranted = false
     @Environment(\.colorScheme) private var colorScheme
 
-    private let steps: [OnboardingStep] = [.welcome, .micPermission, .accessibility, .apiKey, .completion]
+    // The download step only makes sense for the local model; Groq needs nothing more.
+    private var steps: [OnboardingStep] {
+        let modelSteps: [OnboardingStep] =
+            TranscriptionBackend.selected == .localCohere ? [.apiKey, .modelDownload] : [.apiKey]
+        return [.welcome, .micPermission, .accessibility] + modelSteps + [.completion]
+    }
 
     private func onContinue() {
         if let currentIndex = steps.firstIndex(of: currentStep), currentIndex + 1 < steps.count {
@@ -57,6 +63,11 @@ struct WelcomeWindow: View {
                     )
                 case .apiKey:
                     ApiKeyStepView(
+                        onBack: onBack,
+                        onContinue: onContinue
+                    )
+                case .modelDownload:
+                    ModelDownloadStepView(
                         onBack: onBack,
                         onContinue: onContinue
                     )

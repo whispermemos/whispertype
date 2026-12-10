@@ -4,13 +4,14 @@ import Foundation
  * The transcription backends the user can pick in Settings → Model and in onboarding.
  * Groq needs the user's API key, kept in the Keychain. The local backend runs Cohere on this Mac
  * (LocalCohere.swift) and needs no key. People who had the removed OpenRouter Cohere backend
- * picked get the local one, which is the same model.
+ * picked get the local one, which is the same model. The local model is the default, except for
+ * people who set up a Groq key before the picker existed: they keep Groq.
  * The picked backend is stored in UserDefaults; Uploading.swift reads it to decide where audio goes.
  */
 
 enum TranscriptionBackend: String, CaseIterable, Identifiable {
-    case groqWhisper
     case localCohere
+    case groqWhisper
 
     var id: String { rawValue }
 
@@ -20,7 +21,10 @@ enum TranscriptionBackend: String, CaseIterable, Identifiable {
             if rawValue == "openRouterCohere" {
                 return .localCohere
             }
-            return TranscriptionBackend(rawValue: rawValue) ?? .groqWhisper
+            if let backend = TranscriptionBackend(rawValue: rawValue) {
+                return backend
+            }
+            return TranscriptionBackend.groqWhisper.apiKey == nil ? .localCohere : .groqWhisper
         }
         set { UserDefaults.standard.set(newValue.rawValue, forKey: UserDefaultsKeys.transcriptionBackend) }
     }

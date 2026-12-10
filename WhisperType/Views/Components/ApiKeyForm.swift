@@ -62,7 +62,7 @@ struct ApiKeyForm: View {
                     }
                 }
             } else {
-                LocalCohereStatusView(state: LocalCohereStatus.shared.state)
+                LocalCohereStatusView(state: LocalCohereStatus.shared.state, progress: LocalCohereStatus.shared.downloadProgress)
             }
         }
     }
