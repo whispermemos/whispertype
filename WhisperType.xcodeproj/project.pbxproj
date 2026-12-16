@@ -7,9 +7,6 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		A10000000000000000000003 /* Sparkle in Frameworks */ = {isa = PBXBuildFile; productRef = A10000000000000000000002 /* Sparkle */; };
-		A20000000000000000000003 /* MLXAudioSTT in Frameworks */ = {isa = PBXBuildFile; productRef = A20000000000000000000002 /* MLXAudioSTT */; };
-		A20000000000000000000005 /* MLXAudioCore in Frameworks */ = {isa = PBXBuildFile; productRef = A20000000000000000000004 /* MLXAudioCore */; };
 		997A5D5C2D1ABDC8008FD243 /* Lottie in Frameworks */ = {isa = PBXBuildFile; productRef = 997A5D5B2D1ABDC8008FD243 /* Lottie */; };
 		997A5D652D1AC5DE008FD243 /* Loader2.json in Resources */ = {isa = PBXBuildFile; fileRef = 997A5D642D1AC5DE008FD243 /* Loader2.json */; };
 		998098AD2D39386E00E07F5F /* LaunchAtLogin in Frameworks */ = {isa = PBXBuildFile; productRef = 998098AC2D39386E00E07F5F /* LaunchAtLogin */; };
@@ -17,6 +14,9 @@
 		99A42B022D26E3B400F7070D /* SimplyCoreAudio in Frameworks */ = {isa = PBXBuildFile; productRef = 99A42B012D26E3B400F7070D /* SimplyCoreAudio */; };
 		99C0B8E12D5CD79600A02EB4 /* AudioKit in Frameworks */ = {isa = PBXBuildFile; productRef = 99C0B8E02D5CD79600A02EB4 /* AudioKit */; };
 		99C450CD2D0C426F003C3C42 /* KeyboardShortcuts in Frameworks */ = {isa = PBXBuildFile; productRef = 99C450CC2D0C426F003C3C42 /* KeyboardShortcuts */; };
+		A10000000000000000000003 /* Sparkle in Frameworks */ = {isa = PBXBuildFile; productRef = A10000000000000000000002 /* Sparkle */; };
+		A20000000000000000000003 /* MLXAudioSTT in Frameworks */ = {isa = PBXBuildFile; productRef = A20000000000000000000002 /* MLXAudioSTT */; };
+		A20000000000000000000005 /* MLXAudioCore in Frameworks */ = {isa = PBXBuildFile; productRef = A20000000000000000000004 /* MLXAudioCore */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -270,11 +270,11 @@
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 44;
+				CURRENT_PROJECT_VERSION = 45;
 				DEVELOPMENT_TEAM = Q4C48EKH9Z;
 				GENERATE_INFOPLIST_FILE = YES;
 				MACOSX_DEPLOYMENT_TARGET = 15.1;
-				MARKETING_VERSION = 1.1.0;
+				MARKETING_VERSION = 1.1.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.whispermemos.WhisperTypeTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = NO;
@@ -288,11 +288,11 @@
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 44;
+				CURRENT_PROJECT_VERSION = 45;
 				DEVELOPMENT_TEAM = Q4C48EKH9Z;
 				GENERATE_INFOPLIST_FILE = YES;
 				MACOSX_DEPLOYMENT_TARGET = 15.1;
-				MARKETING_VERSION = 1.1.0;
+				MARKETING_VERSION = 1.1.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.whispermemos.WhisperTypeTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = NO;
@@ -428,7 +428,7 @@
 				CODE_SIGN_ENTITLEMENTS = WhisperType/WhisperType.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 44;
+				CURRENT_PROJECT_VERSION = 45;
 				DEVELOPMENT_ASSET_PATHS = "\"WhisperType/Preview Content\"";
 				DEVELOPMENT_TEAM = Q4C48EKH9Z;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -445,7 +445,7 @@
 					"@executable_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 14.6;
-				MARKETING_VERSION = 1.1.0;
+				MARKETING_VERSION = 1.1.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.whispermemos.WhisperType.debug;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -465,7 +465,7 @@
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 44;
+				CURRENT_PROJECT_VERSION = 45;
 				DEVELOPMENT_ASSET_PATHS = "\"WhisperType/Preview Content\"";
 				DEVELOPMENT_TEAM = Q4C48EKH9Z;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -482,7 +482,7 @@
 					"@executable_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 14.6;
-				MARKETING_VERSION = 1.1.0;
+				MARKETING_VERSION = 1.1.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.whispermemos.WhisperType;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
@@ -525,22 +525,6 @@
 /* End XCConfigurationList section */
 
 /* Begin XCRemoteSwiftPackageReference section */
-		A20000000000000000000001 /* XCRemoteSwiftPackageReference "mlx-audio-swift" */ = {
-			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/Blaizzy/mlx-audio-swift";
-			requirement = {
-				kind = upToNextMinorVersion;
-				minimumVersion = 0.2.2;
-			};
-		};
-		A10000000000000000000001 /* XCRemoteSwiftPackageReference "Sparkle" */ = {
-			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/sparkle-project/Sparkle";
-			requirement = {
-				kind = upToNextMajorVersion;
-				minimumVersion = 2.10.0;
-			};
-		};
 		997A5D5A2D1ABDC8008FD243 /* XCRemoteSwiftPackageReference "lottie-spm" */ = {
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/airbnb/lottie-spm.git";
@@ -589,24 +573,25 @@
 				minimumVersion = 2.2.4;
 			};
 		};
+		A10000000000000000000001 /* XCRemoteSwiftPackageReference "Sparkle" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/sparkle-project/Sparkle";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 2.10.0;
+			};
+		};
+		A20000000000000000000001 /* XCRemoteSwiftPackageReference "mlx-audio-swift" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/Blaizzy/mlx-audio-swift";
+			requirement = {
+				kind = upToNextMinorVersion;
+				minimumVersion = 0.2.2;
+			};
+		};
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
-		A20000000000000000000002 /* MLXAudioSTT */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = A20000000000000000000001 /* XCRemoteSwiftPackageReference "mlx-audio-swift" */;
-			productName = MLXAudioSTT;
-		};
-		A20000000000000000000004 /* MLXAudioCore */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = A20000000000000000000001 /* XCRemoteSwiftPackageReference "mlx-audio-swift" */;
-			productName = MLXAudioCore;
-		};
-		A10000000000000000000002 /* Sparkle */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = A10000000000000000000001 /* XCRemoteSwiftPackageReference "Sparkle" */;
-			productName = Sparkle;
-		};
 		997A5D5B2D1ABDC8008FD243 /* Lottie */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = 997A5D5A2D1ABDC8008FD243 /* XCRemoteSwiftPackageReference "lottie-spm" */;
@@ -636,6 +621,21 @@
 			isa = XCSwiftPackageProductDependency;
 			package = 99C450CB2D0C426F003C3C42 /* XCRemoteSwiftPackageReference "KeyboardShortcuts" */;
 			productName = KeyboardShortcuts;
+		};
+		A10000000000000000000002 /* Sparkle */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = A10000000000000000000001 /* XCRemoteSwiftPackageReference "Sparkle" */;
+			productName = Sparkle;
+		};
+		A20000000000000000000002 /* MLXAudioSTT */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = A20000000000000000000001 /* XCRemoteSwiftPackageReference "mlx-audio-swift" */;
+			productName = MLXAudioSTT;
+		};
+		A20000000000000000000004 /* MLXAudioCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = A20000000000000000000001 /* XCRemoteSwiftPackageReference "mlx-audio-swift" */;
+			productName = MLXAudioCore;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};
