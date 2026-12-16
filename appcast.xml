@@ -6,6 +6,19 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     <channel>
         <title>WhisperType</title>
         <item>
+            <title>1.1.0</title>
+            <pubDate>Wed, 16 Dec 2026 10:24:28 +0100</pubDate>
+            <sparkle:version>44</sparkle:version>
+            <sparkle:shortVersionString>1.1.0</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>14.6</sparkle:minimumSystemVersion>
+            <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
+            <description><![CDATA[<p><strong>Hands-free dictation</strong> is off by default. Try Settings → Hands-Free → Preview. Say “Okay, move the meeting to Friday, thanks.” WhisperType removes the commands and shows “Move the meeting to Friday.”</p>
+<p>Finish with “over” or “thanks” and a short pause. Say “cancel dictation” on its own or press Escape to discard. The shortcut still lets you dictate those words literally.</p>
+<p><strong>Before upgrading</strong> — WhisperType now runs entirely on Apple silicon. Groq and OpenRouter are no longer available. If you haven’t used the local model yet, the first download is 365 MB. Nano supports fewer languages than Whisper and doesn’t use custom spelling hints. You can copy saved spellings from Settings → Model.</p>
+]]></description>
+            <enclosure url="https://github.com/whispermemos/whispertype/releases/download/v1.1.0/WhisperType.dmg" length="22933959" type="application/octet-stream" sparkle:edSignature="77GruBKFyz6R/WiMVHD9UHFRfesbMLpHJiUa18FoUBPuweEH+rgl2Y4CksUCXFdnQHCVzpqfujOOa94+yncLAg=="/>
+        </item>
+        <item>
             <title>1.0.13</title>
             <pubDate>Thu, 10 Dec 2026 14:55:21 +0100</pubDate>
             <sparkle:version>43</sparkle:version>
@@ -32,6 +45,6 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     </channel>
 </rss>
 <!-- sparkle-signatures:
-edSignature: jXnrupGWGbp2Mo47ia4Jwblq36eq/3JJm305PKSkzQCsjAGNH2dsLN8gf4coNljTL37fs5Tw5aJ+f/1erO4nCg==
-length: 2265
+edSignature: vp36mg8ntWmWUCJ1orYV1YJYnjeIagSog3DNpqhNMF2Cj9nok90ppyUAVmUnd8ccxnB/39bIXH6JNjR8KeSrAA==
+length: 3776
 -->
