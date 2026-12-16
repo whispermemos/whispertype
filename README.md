@@ -4,11 +4,13 @@ Local dictation for macOS. Use a keyboard shortcut or say **“Okay, move the me
 
 WhisperType runs Cohere Transcribe 2 Nano on Apple silicon. The first launch needs an internet connection to download the 365 MB model. After that, dictation works offline. No API key is required.
 
-### [⬇️ Download WhisperType for macOS](https://github.com/whispermemos/whispertype/releases/latest/download/WhisperType.dmg)
+### [Download WhisperType 1.1.0 for Apple silicon (ZIP)](https://github.com/whispermemos/whispertype/releases/download/v1.1.0/WhisperType.zip)
+
+Version 1.1.0 is a manual update. Quit WhisperType before replacing your existing copy. On Intel Macs, use [WhisperType 1.0.13 (DMG)](https://github.com/whispermemos/whispertype/releases/download/v1.0.13/WhisperType.dmg).
 
 ## Setup
 
-Requires an Apple silicon Mac running macOS 14.6 or later. Drag WhisperType into Applications, open it and choose a global shortcut. Allow microphone access and, for automatic paste, Accessibility access. Wait for the model download to finish.
+Requires an Apple silicon Mac running macOS 14.6 or later. Unzip the download, drag WhisperType into Applications, open it and choose a global shortcut. Allow microphone access and, for automatic paste, Accessibility access. Wait for the model download to finish.
 
 Press the shortcut to start recording and press it again to finish. Escape cancels. Return starts a new paragraph when manual paragraphs are enabled. Settings also lets you choose a microphone priority order, language, volume reduction and clipboard behavior.
 
