@@ -141,11 +141,11 @@ struct RecordingWindowInnerView: View {
                 }
             }
         }
-        .onChange(of: animationManager.isWindowVisible) { _, isVisible in
+        .onChange(of: animationManager.isWindowVisible, initial: true) { _, isVisible in
             if isVisible {
                 // Show instantly, so the widget appears right after the shortcut.
                 stage = .shown
-            } else {
+            } else if stage != .hidden {
                 hide()
             }
         }
@@ -156,6 +156,7 @@ struct RecordingWindowInnerView: View {
         withAnimation(.linear(duration: 0.1)) {
             stage = .halfway
         } completion: {
+            guard !animationManager.isWindowVisible else { return }
             withAnimation(.linear(duration: 0.07)) {
                 stage = .hidden
             } completion: {

@@ -16,7 +16,7 @@ When adding a new key, add it to the `UserDefaultsKeys` struct first.
 
 ## Transcription
 
-The user picks a backend in `WhisperType/Helpers/TranscriptionBackend.swift`. Cloud backends (Groq, OpenRouter) get audio blocks directly from `WhisperType/Helpers/Uploading.swift`, using the user's own API key stored in the Keychain (`WhisperType/Helpers/Keychain.swift`). The local backend runs Cohere Transcribe 2 Nano on the Mac with mlx-audio-swift (`WhisperType/Helpers/LocalCohere.swift`). The app has no backend of its own.
+All transcription runs locally on Apple silicon. `WhisperType/Helpers/LocalCohere.swift` shares one Cohere Transcribe 2 Nano model between verbatim command checks and clean dictation. `RecordingEngine` feeds the CPU Core ML Silero VAD and `VoiceCommands` handles opt-in hands-free activation and ending. Keep idle audio in bounded memory, separate from history and paste. The shortcut path never interprets spoken commands.
 
 ## Build & Deploy
 

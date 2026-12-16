@@ -13,6 +13,17 @@ struct HistoryPreferencesView: View {
 
     var body: some View {
         VStack {
+            if recordingManager.failed != nil {
+                HStack {
+                    Text("Last failed recording · available until quit")
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                    Button("Discard") { recordingManager.forgetFailedRecording() }
+                    Button("Retry") { recordingManager.retryFailedRecording() }
+                        .disabled(recordingManager.state != .idle)
+                }
+                .padding()
+            }
             Table(historyManager.entries, selection: $selection) {
                 TableColumn("Time") { entry in
                     Text(timeFormatter.string(from: entry.timestamp))
@@ -54,8 +65,7 @@ struct HistoryPreferencesView: View {
                             .controlSize(.small)
                         } else {
                             Button(action: {
-                                recordingManager.retryUpload(
-                                    sessionId: entry.sessionId, lastBlockIndex: entry.blockCount)
+                                recordingManager.retryRecording(entry)
                             }) {
                                 Text("Retry")
                                     .font(.system(size: 12))

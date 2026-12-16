@@ -15,6 +15,7 @@ class WindowManager: ObservableObject {
     }
 
     func finishHidingWindow() {
+        guard !globalAnimationManager.isWindowVisible else { return }
         recordingWindow.orderOut(nil)
     }
 }

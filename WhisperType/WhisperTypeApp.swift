@@ -17,16 +17,16 @@ var globalAppDelegate: AppDelegate?
 
 let globalSimplyCA = SimplyCoreAudio()
 let globalInputDeviceManager = InputDeviceManager(simplyCA: globalSimplyCA)
-let globalRecordingManager = RecordingManager(
+@MainActor let globalRecordingManager = RecordingManager(
     inputDeviceManager: globalInputDeviceManager,
     historyManager: globalHistoryManager
 )
 let globalWindowManager = WindowManager()
 let globalAnimationManager = AnimationManager()
 let globalHistoryManager = HistoryManager()
-let globalUpdateManager = UpdateManager(recordingState: globalRecordingManager.$state.eraseToAnyPublisher())
+@MainActor let globalUpdateManager = UpdateManager(recordingState: globalRecordingManager.$state.eraseToAnyPublisher())
 
-class AppDelegate: NSObject, NSApplicationDelegate {
+@MainActor class AppDelegate: NSObject, NSApplicationDelegate {
     var welcomeWindow: NSWindow?
     private var darkIconObserver: NSKeyValueObservation?
     private var menuBarIconObserver: NSKeyValueObservation?
@@ -41,6 +41,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             UserDefaultsKeys.hideFailedSheet: false,
             UserDefaultsKeys.autoPasteText: true,
             UserDefaultsKeys.wantsReturnAfterPaste: false,
+            UserDefaultsKeys.handsFreeReturnAfterPaste: false,
             UserDefaultsKeys.showMenuBarIcon: false,
             UserDefaultsKeys.lowerSystemVolumeWhileRecording: true,
         ])
@@ -49,7 +50,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         setupDarkIconObserver()
         globalUpdateManager.start()
 
-        if TranscriptionBackend.selected == .localCohere {
+        globalRecordingManager.launch()
+        if UserDefaults.standard.bool(forKey: UserDefaultsKeys.hasSetup) {
             LocalCohere.shared.preload()
         }
         
@@ -63,6 +65,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        globalRecordingManager.prepareToTerminate()
         guard globalUpdateManager.postponeTerminationIfBusy({
             sender.reply(toApplicationShouldTerminate: true)
         }) else {
@@ -103,7 +106,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             \.showMenuBarIcon, options: [.initial, .new]
         ) { [weak self] _, change in
             if change.newValue != nil {
-                self?.updateMenubarIcon()
+                DispatchQueue.main.async { self?.updateMenubarIcon() }
             }
         }
     }
@@ -158,20 +161,24 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 struct WhisperTypeApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
     @AppStorage(UserDefaultsKeys.showMenuBarIcon) private var showMenuBarIcon = false
+    @AppStorage(UserDefaultsKeys.handsFreeMode) private var handsFreeMode = HandsFreeMode.off.rawValue
 
     var body: some Scene {
         Group {
             Settings {
                 PreferencesWindow()
                     .environmentObject(globalInputDeviceManager)
-                            .environmentObject(globalHistoryManager)
+                    .environmentObject(globalHistoryManager)
                     .environmentObject(globalRecordingManager)
             }
 
-            MenuBarExtra(isInserted: $showMenuBarIcon) {
+            MenuBarExtra(isInserted: Binding(
+                get: { showMenuBarIcon || handsFreeMode != HandsFreeMode.off.rawValue },
+                set: { showMenuBarIcon = $0 }
+            )) {
                 MenubarView().environmentObject(globalRecordingManager)
             } label: {
-                Image("MenubarTemplate").renderingMode(.template)
+                ListenerIcon(recording: globalRecordingManager)
             }
             .menuBarExtraStyle(.menu)
         }
@@ -221,6 +228,19 @@ struct WhisperTypeApp: App {
     }
 }
 
+private struct ListenerIcon: View {
+    @ObservedObject var recording: RecordingManager
+
+    var body: some View {
+        if recording.mode == .off {
+            Image("MenubarTemplate").renderingMode(.template)
+        } else {
+            Image(systemName: recording.listening ? "mic.fill" : "mic.slash")
+                .accessibilityLabel(recording.listenerStatus)
+        }
+    }
+}
+
 struct MenubarView: View {
     @Environment(\.openSettings) private var openSettings
     @EnvironmentObject private var recordingManager: RecordingManager
@@ -239,6 +259,15 @@ struct MenubarView: View {
             }
 
             Divider()
+
+            if recordingManager.mode != .off {
+                Text(recordingManager.listenerStatus)
+                Button(recordingManager.paused ? "Resume Listening" : "Pause Listening") {
+                    recordingManager.setPaused(!recordingManager.paused)
+                }
+                Button("Turn Off Hands-Free") { recordingManager.setMode(.off) }
+                Divider()
+            }
 
             Button("Open Setup…") {
                 globalAppDelegate?.welcomeWindow?.makeKeyAndOrderFront(nil)

@@ -3,9 +3,9 @@ import SwiftUI
 struct PreferencesWindow: View {
     enum Tab {
         case general
+        case handsFree
         case model
         case paragraphs
-        case spelling
         case history
         case updates
     }
@@ -20,7 +20,13 @@ struct PreferencesWindow: View {
                 }
                 .tag(Tab.general)
 
-            ApiKeyPreferencesView()
+            HandsFreePreferencesView()
+                .tabItem {
+                    Label("Hands-Free", systemImage: "waveform")
+                }
+                .tag(Tab.handsFree)
+
+            ModelPreferencesView()
                 .tabItem {
                     Label("Model", image: "model")
                 }
@@ -31,12 +37,6 @@ struct PreferencesWindow: View {
                     Label("Paragraphs", image: "paragraphs")
                 }
                 .tag(Tab.paragraphs)
-
-            SpellingPreferencesView()
-                .tabItem {
-                    Label("Spelling", image: "spelling")
-                }
-                .tag(Tab.spelling)
 
             HistoryPreferencesView()
                 .tabItem {
@@ -50,6 +50,6 @@ struct PreferencesWindow: View {
                 }
                 .tag(Tab.updates)
         }
-        .frame(width: 460, height: 420)
+        .frame(width: 540, height: 440)
     }
 }

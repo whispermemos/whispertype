@@ -1,41 +1,21 @@
-//
-//  SampleChunker.swift
-//  WhisperType
-//
-//  Created by Vojtech Rinik on 08/02/2025.
-//
-
-import Foundation
-
-class SampleChunker {
-    private var remainderSamples: [Float] = []
+/// A stream's tap buffers rarely end on a VAD frame boundary. Carry the
+/// remaining samples into the next call, never across microphone restarts.
+struct SampleChunker {
     private let chunkSize: Int
-    
+    private var remainder: [Float] = []
+
     init(chunkSize: Int) {
+        precondition(chunkSize > 0)
         self.chunkSize = chunkSize
     }
-    
-    func process(samples: [Float]) -> [[Float]] {
-        var allSamples = samples
-        
-        // Prepend any remainder from last buffer
-        if !remainderSamples.isEmpty {
-            allSamples = remainderSamples + allSamples
-            remainderSamples = []
-        }
 
-        // Break samples into chunks
-        let numberOfCompleteChunks = allSamples.count / chunkSize
-        let chunks = (0..<numberOfCompleteChunks).map { i in
-            Array(allSamples[i * chunkSize..<(i + 1) * chunkSize])
+    mutating func process(samples: [Float]) -> [[Float]] {
+        remainder += samples
+        let fullLength = remainder.count / chunkSize * chunkSize
+        let frames = stride(from: 0, to: fullLength, by: chunkSize).map {
+            Array(remainder[$0..<($0 + chunkSize)])
         }
-        
-        // Store remainder for next buffer
-        let remainderStartIndex = numberOfCompleteChunks * chunkSize
-        if remainderStartIndex < allSamples.count {
-            remainderSamples = Array(allSamples[remainderStartIndex..<allSamples.count])
-        }
-        
-        return chunks
+        remainder.removeFirst(fullLength)
+        return frames
     }
 }

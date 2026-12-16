@@ -1,147 +1,46 @@
-//
-//  TranscriptStore.swift
-//  WhisperType
-//
-//  Created by Vojtech Rinik on 12/02/2025.
-//
-
 import Foundation
 
-enum TranscriptResult {
-    case success(String)
-    case error(String?)
-}
+/// Only hard splits and older AAC recordings have overlapping audio.
+final class TranscriptStore {
+    private var blocks: [Int: (text: String, overlap: Bool)] = [:]
+    private var breaks: Set<Int> = []
 
-class TranscriptStore {
-    private var transcripts: [Int: TranscriptResult] = [:]
-    var manualParagraphsAt: [Int] = []
-    var finalNumber: Int?
-
-    // MARK: - Lifecycle
-
-    func reset() {
-        transcripts = [:]
-        manualParagraphsAt = []
-        finalNumber = nil
+    func addTranscript(number: Int, transcript: String, overlap: Bool = false) {
+        blocks[number] = (transcript.trimmingCharacters(in: .whitespacesAndNewlines), overlap)
     }
 
-    // MARK: - Adding transcripts
-
-    func addTranscript(number: Int, transcript: String?) {
-        if let transcript = transcript {
-            self.transcripts[number] = .success(transcript)
-        } else {
-            self.transcripts[number] = .error(nil)
-        }
-    }
-
-    func addError(number: Int, error: String? = nil) {
-        self.transcripts[number] = .error(error)
-    }
-
-    // MARK: - Adding paragraph indexes
-
-    func addParagraphAt(_ index: Int) {
-        manualParagraphsAt.append(index)
-    }
-    
-    func hasParagraphAt(_ index: Int) -> Bool {
-        return manualParagraphsAt.contains(index)
-    }
-
-    // MARK: - Getting results
-
-    func hasAllResults() -> Bool {
-        guard let finalNumber = finalNumber else {
-            return false
-        }
-
-        // Check if we have a result for each number from 1 to finalNumber
-        for number in 0..<finalNumber {
-            if transcripts[number] == nil {
-                return false
-            }
-        }
-
-        return true
-    }
-
-    private var sortedTranscripts: [String] {
-        return self.transcripts
-            .sorted { $0.key < $1.key }
-            .compactMap { key, result in
-                if case .success(let transcript) = result {
-                    return transcript
-                }
-                return nil
-            }
-    }
-
-    private func getGroupedTranscripts() -> [[String]] {
-        let transcripts = self.sortedTranscripts
-        var paragraphs: [[String]] = []
-        var currentParagraph: [String] = []
-
-        for (index, transcript) in transcripts.enumerated() {
-            currentParagraph.append(transcript)
-
-            if manualParagraphsAt.contains(index) {
-                paragraphs.append(currentParagraph)
-                currentParagraph = []
-            }
-        }
-
-        if currentParagraph.count > 0 {
-            paragraphs.append(currentParagraph)
-        }
-
-        return paragraphs
-    }
+    func addParagraphAt(_ index: Int) { breaks.insert(index) }
 
     func getParagraphs() -> [String] {
-        let groups = self.getGroupedTranscripts()
-        
-        return groups.map { group in
-            var merged = mergeAll(strings: group)
-            
-            // Capitalize first letter
-            if let firstLetter = merged.first {
-                merged = String(firstLetter).uppercased() + merged.dropFirst()
+        var paragraphs: [String] = []
+        var current = ""
+        for (index, block) in blocks.sorted(by: { $0.key < $1.key }) {
+            if current.isEmpty {
+                current = block.text
+            } else if !block.text.isEmpty {
+                if block.overlap {
+                    // Bound the expensive fuzzy comparison to the seam.
+                    let end = current.suffix(160)
+                    let start = block.text.prefix(160)
+                    current = String(current.dropLast(end.count))
+                        + merge(leftString: String(end), rightString: String(start))
+                        + block.text.dropFirst(start.count)
+                } else {
+                    current += " " + block.text
+                }
             }
-            
-            // Check if the string already ends with a sentence-ending punctuation
-            // Using CharacterSet.punctuationCharacters to check for sentence endings
-            if let lastChar = merged.last,
-               !CharacterSet(charactersIn: String(lastChar))
-                .isSubset(of: CharacterSet.punctuationCharacters) {
-                merged += "."
+            if breaks.contains(index), !current.isEmpty {
+                paragraphs.append(current)
+                current = ""
             }
-            
-            return merged
+        }
+        if !current.isEmpty { paragraphs.append(current) }
+        return paragraphs.map { text in
+            var result = text.prefix(1).uppercased() + text.dropFirst()
+            if let last = result.last, !last.isPunctuation { result += "." }
+            return result
         }
     }
 
-    /** Returns paragraphs joined into string */
-    func getText() -> String {
-        let paragraphs = getParagraphs()
-        return paragraphs.joined(separator: "\n\n")
-    }
-
-    var hasError: Bool {
-        for result in transcripts.values {
-            if case .error = result {
-                return true
-            }
-        }
-        return false
-    }
-
-    var lastError: String? {
-        for result in transcripts.values {
-            if case .error(let message) = result {
-                return message
-            }
-        }
-        return nil
-    }
+    func getText() -> String { getParagraphs().joined(separator: "\n\n") }
 }

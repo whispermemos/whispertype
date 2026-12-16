@@ -1,12 +1,5 @@
 import SwiftUI
 
-/*
- * Onboarding step that downloads the local Cohere model, so dictation works right after setup.
- * Shown only when the local model is picked on the step before (see WelcomeWindow). Starts the
- * download as soon as it appears and keeps Continue disabled until the model is ready.
- * If the download fails, Try Again starts it over.
- */
-
 struct ModelDownloadStepView: View {
     let onBack: () -> Void
     let onContinue: () -> Void
@@ -25,7 +18,7 @@ struct ModelDownloadStepView: View {
             VStack(spacing: 20) {
                 SetupTitle(title: "Download the Model")
 
-                Text("WhisperType runs Cohere Transcribe 2 right on your Mac. It needs a one-time 365 MB download.")
+                Text("Cohere Transcribe 2 Nano needs a one-time 365 MB download. Your voice stays on this Mac.")
                     .multilineTextAlignment(.center)
                     .foregroundColor(.secondary)
 

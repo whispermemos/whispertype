@@ -19,21 +19,24 @@ struct RecordingView: View {
         ZStack {
             Group {
                 if state == .preparing || state == .recording {
-                    soundwave
-                        .padding(.vertical, 6)
-                        .mask(
-                            LinearGradient(
-                                gradient: Gradient(stops: [
-                                    .init(color: .clear, location: 0),
-                                    .init(color: .white, location: 0.1),
-                                    .init(color: .white, location: 0.9),
-                                    .init(color: .clear, location: 1)
-                                ]),
-                                startPoint: .leading,
-                                endPoint: .trailing
+                    if let warning = recordingManager.warning {
+                        Text(warning).foregroundStyle(.white)
+                    } else {
+                        soundwave
+                            .padding(.vertical, 6)
+                            .mask(
+                                LinearGradient(
+                                    gradient: Gradient(stops: [
+                                        .init(color: .clear, location: 0),
+                                        .init(color: .white, location: 0.1),
+                                        .init(color: .white, location: 0.9),
+                                        .init(color: .clear, location: 1)
+                                    ]),
+                                    startPoint: .leading,
+                                    endPoint: .trailing
+                                )
                             )
-                        )
-//                        .opacity(recordingManager.isSpeaking ? 1 : 0.2)
+                    }
                 } else if state == .transcribing {
                     IndicatorView()
                         .frame(maxWidth: .infinity, alignment: .center)
@@ -50,18 +53,18 @@ struct RecordingView: View {
                     .opacity(showFlash ? 0.8 : 0)
             }
         }
-        .onChange(of: recordingManager.state) { newState in
+        .onChange(of: recordingManager.state, initial: true) { _, newState in
             // We don't wanna show idle state in UI
             if newState != .idle {
                 state = newState
             }
         }
-        .onChange(of: recordingManager.duration) { newDuration in
+        .onChange(of: recordingManager.duration) { _, newDuration in
             if newDuration > 0 {
                 duration = newDuration
             }
         }
-        .onChange(of: recordingManager.isStartingParagraph) { pressed in
+        .onChange(of: recordingManager.isStartingParagraph) { _, pressed in
             if pressed {
                 withAnimation(.easeOut(duration: 0.03)) {
                     showFlash = true

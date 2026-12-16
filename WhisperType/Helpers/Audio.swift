@@ -7,44 +7,60 @@
 
 import AVFoundation
 
-func convertSampleRate(
-    converter: AVAudioConverter,
-    inputSampleRate: Double,
-    desiredSampleRate: Double,
-    buffer: AVAudioPCMBuffer
-) -> AVAudioPCMBuffer? {
-    let ratio = desiredSampleRate / inputSampleRate
+/// A single converter carries its filter state across the entire microphone
+/// stream. Like Whisper Memos Recorder V2, hand over each buffer once and
+/// drain any remaining output before advancing to the next buffer.
+final class AudioResampler {
+    private let converter: AVAudioConverter
 
-    guard
-        let pcmBuffer = AVAudioPCMBuffer(
-            pcmFormat: converter.outputFormat,
-            frameCapacity: AVAudioFrameCount(Double(buffer.frameLength) * ratio))
-    else {
-        return nil
+    init(input: AVAudioFormat, sampleRate: Double) throws {
+        guard let output = AVAudioFormat(standardFormatWithSampleRate: sampleRate, channels: 1),
+              let converter = AVAudioConverter(from: input, to: output)
+        else { throw AudioCaptureError.conversion }
+        self.converter = converter
     }
 
-    let inputBlock: AVAudioConverterInputBlock = { inNumPackets, outStatus in
-        outStatus.pointee = AVAudioConverterInputStatus.haveData
-        return buffer
+    func convert(_ buffer: AVAudioPCMBuffer) throws -> [Float] {
+        guard buffer.format == converter.inputFormat else { throw AudioCaptureError.deviceChanged }
+        guard buffer.frameLength > 0 else { return [] }
+        let ratio = converter.outputFormat.sampleRate / buffer.format.sampleRate
+        let capacity = AVAudioFrameCount(ceil(Double(buffer.frameLength) * ratio))
+        guard let output = AVAudioPCMBuffer(pcmFormat: converter.outputFormat, frameCapacity: capacity),
+              let channel = output.floatChannelData?[0]
+        else { throw AudioCaptureError.conversion }
+
+        var samples: [Float] = []
+        var consumed = false
+        var status = AVAudioConverterOutputStatus.haveData
+        while status == .haveData {
+            var error: NSError?
+            status = converter.convert(to: output, error: &error) { _, flag in
+                guard !consumed else {
+                    flag.pointee = .noDataNow
+                    return nil
+                }
+                consumed = true
+                flag.pointee = .haveData
+                return buffer
+            }
+            guard status != .error else { throw error ?? AudioCaptureError.conversion }
+            samples += UnsafeBufferPointer(start: channel, count: Int(output.frameLength))
+        }
+        return samples
     }
-
-    var error: NSError? = nil
-    converter.convert(to: pcmBuffer, error: &error, withInputFrom: inputBlock)
-
-    return pcmBuffer
 }
 
-func getSamples(buffer: AVAudioPCMBuffer) -> [Float] {
-    let channelData = buffer.floatChannelData?[0]
-    let framesCount = Int(buffer.frameLength)
+enum AudioCaptureError: LocalizedError {
+    case unavailable, deviceChanged, conversion, backlog
 
-    var samples: [Float] = []
-    samples.reserveCapacity(framesCount)
-    for frame in 0..<framesCount {
-        samples.append(channelData![frame])
+    var errorDescription: String? {
+        switch self {
+        case .unavailable: return "The selected microphone is unavailable. Check your audio input."
+        case .deviceChanged: return "The microphone input changed."
+        case .conversion: return "Couldn’t convert the microphone input to 16 kHz."
+        case .backlog: return "Microphone processing fell behind."
+        }
     }
-
-    return samples
 }
 
 func createAudioURL(_ basename: String, _ counter: Int, compressed: Bool = true) -> URL {
