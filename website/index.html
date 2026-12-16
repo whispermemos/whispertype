@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fcfdff">
+  <title>WhisperType — Private dictation for Mac</title>
+  <meta name="description" content="Turn your voice into clean, punctuated text in any Mac app. WhisperType runs Cohere Transcribe 2 Nano on Apple silicon and works offline. Free and open source.">
+  <link rel="icon" href="static/whispertype.png">
+  <link rel="stylesheet" href="static/icons.css">
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="demo.js"></script>
+</head>
+<body id="top">
+  <header>
+    <a class="brand" href="#top">
+      <img src="static/whispertype.png" alt="" width="50" height="50">
+      WhisperType
+    </a>
+    <nav aria-label="Main">
+      <a href="#features">Features</a>
+      <a href="#faq">FAQ</a>
+      <a class="github" href="https://github.com/whispermemos/whispertype">GitHub <i class="symbol outward"></i></a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hero" aria-labelledby="headline">
+      <h1 id="headline">Dictation, <em>refined.</em></h1>
+      <p class="lead">WhisperType turns your voice into clean, punctuated text.<br> Dictate in any app on your Mac, even offline.</p>
+      <a class="download" href="https://github.com/whispermemos/whispertype/releases/latest/download/WhisperType.dmg">
+        <i class="symbol apple"></i>Download for Mac
+      </a>
+      <p class="requirements">Free &amp; open source <span>·</span> macOS 14.6+ <span>·</span> Apple silicon</p>
+
+      <figure id="demo" aria-label="Example of dictation in Mail">
+        <div class="scene">
+          <div class="mail">
+            <div class="toolbar" aria-hidden="true">
+              <div class="traffic"><i></i><i></i><i></i></div>
+              New Message
+              <div class="tools">
+                <i class="symbol format"></i>
+                <i class="symbol attach"></i>
+                <i class="symbol send"></i>
+              </div>
+            </div>
+            <div class="envelope">
+              <div class="field">To: <span class="recipient">Maya Chen <i class="symbol chevron"></i></span></div>
+              <div class="field">Subject: <span>Saturday’s hike</span></div>
+              <div class="body">
+                <p class="greeting">Hey Maya,</p>
+                <p>Let’s catch the early ferry on Saturday. <span class="dictation">I’ll bring the coffee if you bring those amazing cinnamon&nbsp;rolls.</span><span class="caret"></span></p>
+              </div>
+            </div>
+          </div>
+          <div class="shortcut" aria-hidden="true"><kbd>⌥</kbd><kbd>Space</kbd></div>
+          <div class="hud" aria-hidden="true" hidden>
+            <div class="spectrum"></div>
+            <div class="spinner"></div>
+          </div>
+        </div>
+        <figcaption hidden>
+          <span class="caption" role="status"></span>
+          <button type="button" class="play"><i class="symbol"></i><span>Play demo</span></button>
+        </figcaption>
+      </figure>
+    </section>
+
+    <section id="features" aria-label="Features">
+      <article>
+        <img src="static/shortcut.svg" width="160" height="106" alt="">
+        <h2>One shortcut, anywhere</h2>
+        <p>Press your shortcut and speak. Press it again to paste your words at the cursor. Whatever you copied before is still on your clipboard.</p>
+      </article>
+      <article>
+        <img src="static/chip.svg" width="160" height="106" alt="">
+        <h2>Private by design</h2>
+        <p>Cohere Transcribe 2 Nano runs on Apple silicon. After a one-time 365&nbsp;MB download, you can dictate offline. Your audio stays on your Mac.</p>
+      </article>
+      <article>
+        <img src="static/voice.svg" width="160" height="106" alt="">
+        <h2>Hands-free, too</h2>
+        <p>With Hands-Free on, say “Okay, so let’s meet at noon, thanks.” WhisperType leaves out the commands and writes “Let’s meet at noon.”</p>
+      </article>
+    </section>
+
+    <section id="faq" aria-labelledby="questions">
+      <h2 id="questions">Frequently asked questions</h2>
+      <details>
+        <summary>What do I need to get started?</summary>
+        <p>You’ll need a Mac with Apple silicon and macOS 14.6 or later. Open the download, drag WhisperType to Applications, then launch it and choose a shortcut. We suggest Option + Space.</p>
+        <p>Allow Microphone access to record and Accessibility access to paste automatically. Stay online for the initial model download.</p>
+      </details>
+      <details>
+        <summary>Which languages can I dictate in?</summary>
+        <p>WhisperType supports Arabic, Chinese, Dutch, English, French, German, Greek, Italian, Japanese, Korean, Polish, Portuguese, Spanish, and Vietnamese.</p>
+        <p>Let WhisperType detect the language as you speak or choose one in Settings. Hands-Free commands are in English.</p>
+      </details>
+      <details>
+        <summary>What happens to my recordings?</summary>
+        <p>WhisperType processes audio in memory on your Mac. If transcription fails, you can retry the most recent failed recording before quitting the app.</p>
+        <p>History keeps your last 20 entries locally. You can copy a transcript again or clear the list whenever you like.</p>
+      </details>
+      <details>
+        <summary>Can I dictate a longer piece of writing?</summary>
+        <p>Yes. WhisperType transcribes longer recordings in sections, looking for natural pauses. With manual paragraphs enabled, press Return while speaking to start a new paragraph. Press your shortcut again to finish or Escape to cancel.</p>
+      </details>
+      <details>
+        <summary>Is the microphone always on?</summary>
+        <p>By default, the microphone is only on while you record. If you turn on Hands-Free, WhisperType keeps listening for “Okay, so” to start a recording. Say “over” or “thanks” and pause briefly to finish.</p>
+        <p>Nearby voices can also trigger a recording. Try Preview first to see the text for 30 seconds without pasting it or adding it to History. You can pause listening from the menu bar.</p>
+      </details>
+      <details>
+        <summary>Is WhisperType free?</summary>
+        <p>Yes. You can use WhisperType without an account or subscription. It’s a native Mac app written in Swift, and the <a href="https://github.com/whispermemos/whispertype">source code is on GitHub</a> under the MIT license.</p>
+      </details>
+    </section>
+
+    <section class="get" aria-label="Download WhisperType">
+      <img src="static/whispertype.png" alt="" width="126" height="126">
+      <h2>WhisperType</h2>
+      <a class="download" href="https://github.com/whispermemos/whispertype/releases/latest/download/WhisperType.dmg">
+        <i class="symbol apple"></i>Download for Mac
+      </a>
+      <p class="requirements">Free &amp; open source <span>·</span> macOS 14.6+ <span>·</span> Apple silicon</p>
+    </section>
+  </main>
+
+  <footer>
+    <div>© 2026 Vojtech Rinik</div>
+    <nav aria-label="Footer">
+      <a href="https://github.com/whispermemos/whispertype/releases">Release notes</a>
+      <a href="https://github.com/whispermemos/whispertype/issues">Support</a>
+      <a class="github" href="https://github.com/whispermemos/whispertype">GitHub <i class="symbol outward"></i></a>
+    </nav>
+  </footer>
+</body>
+</html>
