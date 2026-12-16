@@ -7,6 +7,18 @@
 
 import AVFoundation
 
+/// Core Audio can announce a configuration change when a selected input
+/// finishes starting. Only invalidate the tap if its route actually changed.
+struct AudioInputConfiguration: Equatable {
+    let device: AudioDeviceID?
+    let sampleRate: Double
+    let channels: AVAudioChannelCount
+
+    func canContinue(running: Bool, current: Self) -> Bool {
+        running && device != nil && self == current
+    }
+}
+
 /// A single converter carries its filter state across the entire microphone
 /// stream. Like Whisper Memos Recorder V2, hand over each buffer once and
 /// drain any remaining output before advancing to the next buffer.

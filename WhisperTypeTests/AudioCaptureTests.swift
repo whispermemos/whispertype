@@ -3,6 +3,24 @@ import XCTest
 @testable import WhisperType
 
 final class AudioCaptureTests: XCTestCase {
+    func testStartupNotificationKeepsAnUnchangedRunningMicrophone() {
+        let route = AudioInputConfiguration(device: 97, sampleRate: 48_000, channels: 1)
+        XCTAssertTrue(route.canContinue(running: true, current: route))
+        XCTAssertFalse(route.canContinue(running: false, current: route))
+    }
+
+    func testRunningEngineCannotKeepAChangedOrUnavailableInput() {
+        let route = AudioInputConfiguration(device: 97, sampleRate: 48_000, channels: 1)
+        for current in [
+            AudioInputConfiguration(device: 98, sampleRate: 48_000, channels: 1),
+            AudioInputConfiguration(device: 97, sampleRate: 44_100, channels: 1),
+            AudioInputConfiguration(device: 97, sampleRate: 48_000, channels: 2),
+            AudioInputConfiguration(device: nil, sampleRate: 48_000, channels: 1)
+        ] {
+            XCTAssertFalse(route.canContinue(running: true, current: current))
+        }
+    }
+
     func testFramesRemainContinuousAcrossIrregularTapBuffers() {
         var chunker = SampleChunker(chunkSize: 512)
         let samples = (0..<2_048).map(Float.init)
