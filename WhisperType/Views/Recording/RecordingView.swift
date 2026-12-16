@@ -10,15 +10,12 @@ import SwiftUI
 struct RecordingView: View {
     @EnvironmentObject var recordingManager: RecordingManager
     @State private var state: RecordingState = .idle
-    @State private var duration: TimeInterval = 0
     @State private var showFlash = false
-    
-    //    var red = Color(red: 1.0, green: 0.4, blue: 0.4)
-    
+
     var body: some View {
         ZStack {
             Group {
-                if state == .preparing || state == .recording {
+                if state == .recording {
                     if let warning = recordingManager.warning {
                         Text(warning).foregroundStyle(.white)
                     } else {
@@ -42,8 +39,6 @@ struct RecordingView: View {
                         .frame(maxWidth: .infinity, alignment: .center)
                         .padding(.horizontal, 25)
                         .padding(.vertical, 6)
-                    //                    .transition(.identity)
-                    //                    .animation(nil)
                 }
             }
             .padding(.horizontal, 5)
@@ -57,11 +52,6 @@ struct RecordingView: View {
             // We don't wanna show idle state in UI
             if newState != .idle {
                 state = newState
-            }
-        }
-        .onChange(of: recordingManager.duration) { _, newDuration in
-            if newDuration > 0 {
-                duration = newDuration
             }
         }
         .onChange(of: recordingManager.isStartingParagraph) { _, pressed in
@@ -87,21 +77,6 @@ struct RecordingView: View {
             SoundwaveView(soundwaveData: recordingManager.soundwaveData)
         case .bars:
             SpectrumBarsView(spectrumData: recordingManager.spectrumData)
-        }
-    }
-
-    private var stateText: String {
-        switch state {
-        case .preparing:
-            return "Preparing..."
-        case .recording:
-            let minutes = Int(duration) / 60
-            let seconds = Int(duration) % 60
-            return String(format: "%02d:%02d", minutes, seconds)
-        case .transcribing:
-            return "Transcribing..."
-        case .idle:
-            return "Ready"
         }
     }
 }

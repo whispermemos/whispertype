@@ -6,6 +6,8 @@ import AVFoundation
 final class RecordingEngine {
     private let engine = AVAudioEngine()
     private let inputDevices: InputDeviceManager
+    private var deviceID: AudioDeviceID?
+    var usesPreferredDevice: Bool { deviceID == inputDevices.getPreferredDevice()?.id }
     private let sampleRate: Double
     private let bufferSize: Int
     private var observer: NSObjectProtocol?
@@ -140,6 +142,7 @@ final class RecordingEngine {
                   &id, UInt32(MemoryLayout<AudioDeviceID>.size)
               ) == noErr
         else { throw AudioCaptureError.unavailable }
+        deviceID = id
     }
 
     /// The tap owns the source memory. Only copy here, leaving conversion,

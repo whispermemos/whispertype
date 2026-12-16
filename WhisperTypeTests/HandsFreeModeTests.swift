@@ -40,14 +40,16 @@ struct HandsFreeModeTests {
         let suite = "WhisperTypeTests.\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
-        func action(voice: Bool, retry: Bool = false) -> ClipboardAction {
-            .dictation(voice: voice, retry: retry, defaults: defaults)
+        func action(voice: Bool, retry: Bool = false, canPaste: Bool = true) -> ClipboardAction {
+            .dictation(voice: voice, retry: retry, defaults: defaults, canPaste: canPaste)
         }
 
         defaults.set(true, forKey: UserDefaultsKeys.autoPasteText)
         defaults.set(true, forKey: UserDefaultsKeys.wantsReturnAfterPaste)
         #expect(action(voice: false) == .pasteAndReturn)
         #expect(action(voice: true) == .paste)
+        #expect(action(voice: false, canPaste: false) == .copy)
+        #expect(action(voice: true, canPaste: false) == .copy)
 
         defaults.set(false, forKey: UserDefaultsKeys.wantsReturnAfterPaste)
         defaults.set(true, forKey: UserDefaultsKeys.handsFreeReturnAfterPaste)

@@ -136,7 +136,7 @@ struct RecordingWindowInnerView: View {
             withAnimation(.linear(duration: 0.075)) {
                 if newState == .transcribing {
                     size = .small
-                } else if newState == .recording || newState == .preparing {
+                } else if newState == .recording {
                     size = .full
                 }
             }

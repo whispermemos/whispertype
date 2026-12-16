@@ -20,11 +20,14 @@ final class TranscriptStore {
             } else if !block.text.isEmpty {
                 if block.overlap {
                     // Bound the expensive fuzzy comparison to the seam.
-                    let end = current.suffix(160)
-                    let start = block.text.prefix(160)
-                    current = String(current.dropLast(end.count))
+                    // merge trims its inputs. Keep spaces on the outer edges
+                    // of the comparison window with the untouched text.
+                    let end = current.suffix(160).drop(while: \.isWhitespace)
+                    var start = block.text.prefix(160)
+                    while start.last?.isWhitespace == true { start = start.dropLast() }
+                    current = current[..<end.startIndex]
                         + merge(leftString: String(end), rightString: String(start))
-                        + block.text.dropFirst(start.count)
+                        + block.text[start.endIndex...]
                 } else {
                     current += " " + block.text
                 }

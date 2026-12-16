@@ -3,18 +3,19 @@ import AVFoundation
 import Combine
 
 enum RecordingState {
-    case idle, preparing, recording, transcribing
+    case idle, recording, transcribing
 }
 
 let SAMPLE_RATE: Double = 16000
-let VAD_FRAME_SIZE = 512
+let VAD_FRAME_SIZE = SileroModel.frameSize
 
 /// The mic may stay open in .idle. Only a dictation owns the recording UI,
 /// volume ducking, paragraph hotkey, transcript and eventual paste.
 @MainActor
 final class RecordingManager: ObservableObject {
-    @Published private(set) var state: RecordingState = .idle
-    @Published private(set) var duration: TimeInterval = 0
+    @Published private(set) var state: RecordingState = .idle {
+        didSet { hotkeyManager.state = state }
+    }
     @Published var isStartingParagraph = false
     @Published var lastError: String?
     @Published private(set) var mode: HandsFreeMode
@@ -56,7 +57,6 @@ final class RecordingManager: ObservableObject {
 
         paused = UserDefaults.standard.bool(forKey: UserDefaultsKeys.handsFreePaused)
         hotkeyManager.onToggleRecording = { [weak self] in self?.toggleRecording() }
-        hotkeyManager.onStopRecording = { [weak self] in self?.stopRecording() }
         hotkeyManager.onCancelRecording = { [weak self] in self?.discard() }
         hotkeyManager.onNewParagraph = { [weak self] in self?.startNewParagraph() }
         SoundEffectManager.shared.prepare()
@@ -86,10 +86,8 @@ final class RecordingManager: ObservableObject {
             .debounce(for: .milliseconds(500), scheduler: DispatchQueue.main)
             .map { [inputDeviceManager] _ in inputDeviceManager.getPreferredDevice()?.uid }
             .removeDuplicates()
-            .dropFirst()
             .sink { [weak self] _ in
-                guard let self, self.mode != .off, self.state == .idle else { return }
-                self.closeMicrophone()
+                guard let self, self.listening else { return }
                 self.prepareListener()
             }
             .store(in: &observers)
@@ -109,7 +107,12 @@ final class RecordingManager: ObservableObject {
         UserDefaults.standard.set(value, forKey: UserDefaultsKeys.handsFreePaused)
         preview.close()
         if session?.voice == true { discard() }
-        if state == .idle || state == .transcribing { closeMicrophone() }
+        if state == .recording {
+            // A shortcut dictation still owns the mic until it finishes.
+            listening = false
+        } else {
+            closeMicrophone()
+        }
         routeRetries = 0
         prepareListener()
     }
@@ -142,7 +145,13 @@ final class RecordingManager: ObservableObject {
             listenerStatus = mode == .off ? "Off" : "Paused"
             return
         }
-        guard state == .idle, engine == nil else { return }
+        guard state == .idle else { return }
+        // A microphone preference change during dictation takes effect here
+        // when we return to idle, without interrupting the recording.
+        if let engine {
+            guard !engine.usesPreferredDevice else { return }
+            closeMicrophone()
+        }
         preparation?.cancel()
         listenerStatus = afterDelay ? "Reconnecting microphone…" : "Preparing Nano…"
         preparation = Task { [weak self] in
@@ -215,7 +224,6 @@ final class RecordingManager: ObservableObject {
         if quietFrames == 94 { routeRetries = 0 }
         if state == .recording, let session {
             session.append(frame, probability: probability)
-            if session.duration - duration >= 0.1 { duration = session.duration }
             guard session.voice else { return }
         } else if state != .idle || !listening { return }
 
@@ -283,7 +291,6 @@ final class RecordingManager: ObservableObject {
         case .idle: startRecording()
         case .recording: stopRecording()
         case .transcribing: discard()
-        case .preparing: break
         }
     }
 
@@ -312,8 +319,6 @@ final class RecordingManager: ObservableObject {
             SoundEffectManager.shared.playStartSound()
         }
         state = .recording
-        duration = active.duration
-        hotkeyManager.isRecording = true
         engine?.visualizing = true
         spectrumData.reset()
         globalWindowManager.showRecordingWindow()
@@ -366,8 +371,7 @@ final class RecordingManager: ObservableObject {
         finalTask = nil
         state = .idle
         globalWindowManager.hideRecordingWindow()
-        hotkeyManager.isRecording = false
-        if quietFrames >= 16 { commands.rearm() } else { commands.reset() }
+        commands.reset(quietFrames: quietFrames)
         prepareListener()
     }
 

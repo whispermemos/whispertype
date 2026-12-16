@@ -40,7 +40,7 @@ final class VoiceCommandsTests: XCTestCase {
         push(1, 0.35)
         push(15, 0)
         XCTAssertTrue(push(40, 1).isEmpty)
-        for miss in ["That sounds okay", "Um, okay", "okayish", "OK2", ""] {
+        for miss in ["That sounds okay", "Um, okay", "okayish", "OK2", "okay-ish", "Okay’s", ""] {
             push(16, 0)
             XCTAssertTrue(push(19, 0.5).isEmpty)
             let opening = try check(push(1, 0.5))
@@ -84,7 +84,7 @@ final class VoiceCommandsTests: XCTestCase {
         let second = try check(push(20, 1))
         commands.reset()
         XCTAssertTrue(push(20, 1).isEmpty)
-        commands.rearm()
+        commands.reset(quietFrames: 16)
         let third = try check(push(20, 1))
         XCTAssertNotEqual(second.id, third.id)
         XCTAssertTrue(commands.resolve(second.id, transcript: "Okay").isEmpty)
@@ -106,8 +106,17 @@ final class VoiceCommandsTests: XCTestCase {
         XCTAssertEqual(commands.ending, "thanks")
         XCTAssertTrue(commands.resolve(tail.id, transcript: "thanks").isEmpty)
         XCTAssertTrue(push(64, 0).isEmpty)
-        commands.rearm()
+        commands.reset(quietFrames: 16)
         XCTAssertNil(commands.ending)
+    }
+
+    func testPauseCanSpanTheEndOfTranscriptionWithoutReusingOldAudio() throws {
+        try wake()
+        commands.reset(quietFrames: 15)
+        push(1, 0)
+        let opening = try check(push(20, 1))
+        XCTAssertEqual(opening.samples.count, 21 * 512)
+        XCTAssertEqual(opening.samples.first, 36)
     }
 
     func testCheckOnSixthFrameFinishOnSixteenth() throws {
@@ -142,7 +151,7 @@ final class VoiceCommandsTests: XCTestCase {
     func testOnlyLastWholeWordCanFinish() throws {
         try wake()
         for miss in ["Over and out", "Look over this", "Thanks for that", "leftover", "Thanksgiving",
-                     "thanks2", "Please cancel dictation", ""] {
+                     "thanks2", "We need a do-over.", "no_thanks", "Please cancel dictation", ""] {
             push(12, 1)
             let tail = try check(push(6, 0))
             XCTAssertTrue(commands.resolve(tail.id, transcript: miss).isEmpty, miss)
@@ -191,11 +200,13 @@ final class VoiceCommandsTests: XCTestCase {
         XCTAssertEqual(clean("Okay, fine!\n\nReally? Thanks.", ending: "thanks"), "Fine!\n\nReally?")
         XCTAssertEqual(clean("Okay, look over this, thanks, THANKS.", ending: "thanks"), "Look over this, thanks.")
         XCTAssertEqual(clean("Okay. Over."), "")
+        XCTAssertEqual(clean("Okay, “over”."), "")
         XCTAssertEqual(clean("Okay. Thanks.", ending: "thanks"), "")
         XCTAssertEqual(VoiceCommands.clean("OK!", removeWake: true, ending: nil), "")
         XCTAssertEqual(VoiceCommands.clean("We agreed. Over.", removeWake: false, ending: "over"), "We agreed.")
         XCTAssertNil(clean("Let me check. Over."))
         XCTAssertNil(clean("Okay, we should talk this over.", ending: "thanks"))
         XCTAssertNil(clean("Okay, over, tomorrow."))
+        XCTAssertNil(clean("Okay, we need a do-over."))
     }
 }

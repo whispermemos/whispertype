@@ -50,17 +50,13 @@ struct VoiceCommands {
     }
 
     /// Drop audio and invalidate outstanding checks without recycling their IDs.
-    mutating func reset() {
+    /// Carry uninterrupted quiet across sessions only when the mic stayed open.
+    mutating func reset(quietFrames: Int = 0) {
         let next = nextID
         self = VoiceCommands()
         nextID = next
-    }
-
-    /// Only use when the previous session ended in uninterrupted quiet.
-    mutating func rearm() {
-        reset()
-        quietFrames = Self.pause
-        armed = true
+        self.quietFrames = quietFrames
+        armed = quietFrames >= Self.pause
     }
 
     mutating func push(_ samples: [Float], probability: Float) -> [Event] {
@@ -163,8 +159,9 @@ struct VoiceCommands {
         // Use the same clip we would have checked on the sixth quiet frame.
         let excessQuiet = quietFrames - Self.probeDelay
         let count = cursor - excessQuiet - clipStart(onset)
-        let isolated = onset > start && count * 512 <= Self.tail
-        let audio = frames.dropLast(excessQuiet).suffix(min(count, (Self.tail + 511) / 512)).flatMap { $0 }
+        let isolated = onset > start && count * VAD_FRAME_SIZE <= Self.tail
+        let tailFrames = (Self.tail + VAD_FRAME_SIZE - 1) / VAD_FRAME_SIZE
+        let audio = frames.dropLast(excessQuiet).suffix(min(count, tailFrames)).flatMap { $0 }
         nextID += 1
         pending = .check(id: nextID, isolated: isolated)
         return [.check(id: nextID, samples: Array(audio.suffix(Self.tail)))]
@@ -189,7 +186,9 @@ struct VoiceCommands {
     }
 
     private static func words(_ text: String) -> [Substring] {
-        text.split { !$0.isLetter && !$0.isNumber }
+        // Keep internal apostrophes and hyphens so “okay-ish” and “do-over”
+        // cannot trigger commands, even when the probe and final text differ.
+        text.matches(of: #/[\p{L}\p{N}]+(?:[-‐‑_'’][\p{L}\p{N}]+)*/#).map(\.output)
     }
 
     private static func isWake(_ first: Substring?) -> Bool {
@@ -219,7 +218,7 @@ struct VoiceCommands {
                 body = body.dropLast()
             }
         }
-        guard let first = body.first else { return "" }
+        guard let first = body.first, body.contains(where: { $0.isLetter || $0.isNumber }) else { return "" }
         var result = first.uppercased() + body.dropFirst()
         if let last = result.last, !last.isPunctuation {
             switch text.last {

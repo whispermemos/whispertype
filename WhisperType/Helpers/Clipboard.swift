@@ -41,8 +41,13 @@ private struct SavedClipboardContent {
 enum ClipboardAction {
     case copy, paste, pasteAndReturn
 
-    static func dictation(voice: Bool, retry: Bool, defaults: UserDefaults = .standard) -> Self {
-        guard !retry, defaults.bool(forKey: UserDefaultsKeys.autoPasteText) else { return .copy }
+    static func dictation(
+        voice: Bool, retry: Bool, defaults: UserDefaults = .standard,
+        canPaste: Bool = CGPreflightPostEventAccess()
+    ) -> Self {
+        // When Accessibility was skipped or revoked, keep the text available
+        // for manual paste instead of restoring the old clipboard.
+        guard canPaste, !retry, defaults.bool(forKey: UserDefaultsKeys.autoPasteText) else { return .copy }
         let returnKey = voice ? UserDefaultsKeys.handsFreeReturnAfterPaste : UserDefaultsKeys.wantsReturnAfterPaste
         return defaults.bool(forKey: returnKey) ? .pasteAndReturn : .paste
     }
