@@ -6,14 +6,14 @@ import Testing
 struct DictationTests {
     @Test func confirmsOnlyMatchingSpeculation() async throws {
         let session = Dictation(voice: true) { samples in
-            "Okay, \(samples.count) thanks."
+            "Okay, so \(samples.count) thanks."
         }
         session.append([1, 2], probability: 1)
         session.prepareFinish(id: 1)
         session.append([0], probability: 0)
         session.finish(candidate: 1, ending: "thanks")
         let raw = try await session.transcript()
-        #expect(raw == "Okay, 2 thanks.")
+        #expect(raw == "Okay, so 2 thanks.")
         #expect(VoiceCommands.clean(raw, removeWake: true, ending: session.ending) == "2.")
     }
 
@@ -49,7 +49,7 @@ struct DictationTests {
 
     @Test func naturalSplitLeavesRecentAudioPending() async throws {
         let session = Dictation(voice: true) { samples in
-            samples.first == 1 ? "Okay hello" : "hello over"
+            samples.first == 1 ? "Okay so hello" : "hello over"
         }
         session.append([Float](repeating: 1, count: 16 * 16000), probability: 1)
         session.append([Float](repeating: 0, count: 8 * 512), probability: 0)
@@ -58,17 +58,17 @@ struct DictationTests {
         #expect(session.blockCount == 1)
         session.finish()
         let raw = try await session.transcript()
-        #expect(raw == "Okay hello hello over.")
+        #expect(raw == "Okay so hello hello over.")
     }
 
     @Test func entireLastBlockMayOverlapAtAHardCut() async throws {
         let session = Dictation(voice: true) { samples in
-            samples.count > 3 * 16000 ? "Okay, send the draft, thanks." : "Thanks."
+            samples.count > 3 * 16000 ? "Okay, so send the draft, thanks." : "Thanks."
         }
         session.append([Float](repeating: 1, count: 34 * 16000), probability: 1)
         session.finish(ending: "thanks")
         let raw = try await session.transcript()
-        #expect(raw == "Okay, send the draft, thanks.")
+        #expect(raw == "Okay, so send the draft, thanks.")
         #expect(VoiceCommands.clean(raw, removeWake: true, ending: session.ending) == "Send the draft.")
     }
 

@@ -9,9 +9,10 @@ enum HandsFreeMode: String, CaseIterable {
 
     /// Only a completed, unambiguous dictation may reach history and the
     /// clipboard. Pasting uses the same active field as shortcut dictation.
-    func output(_ raw: String, ending: String?, draft: String? = nil, retry: Bool = false) -> Output {
+    func output(_ raw: String, removeWake: Bool = true, ending: String?,
+                draft: String? = nil, retry: Bool = false) -> Output {
         guard self != .off, !raw.isEmpty else { return .discard }
-        guard let text = VoiceCommands.clean(raw, removeWake: true, ending: ending) else {
+        guard let text = VoiceCommands.clean(raw, removeWake: removeWake, ending: ending) else {
             return .review(raw, title: "Check voice commands")
         }
         guard !text.isEmpty else { return .discard }

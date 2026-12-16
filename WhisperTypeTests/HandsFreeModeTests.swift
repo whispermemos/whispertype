@@ -3,7 +3,7 @@ import Testing
 @testable import WhisperType
 
 struct HandsFreeModeTests {
-    private let raw = "Okay, move it to Friday, thanks."
+    private let raw = "Okay, so move it to Friday, thanks."
     private let ending = "thanks"
 
     @Test func insertDoesNotRequireAnAccessibilityTextField() {
@@ -16,9 +16,20 @@ struct HandsFreeModeTests {
         #expect(output == .review("Move it to Friday.", title: "Hands-free preview"))
     }
 
+    @Test func spokenShortcutFinishOnlyTrimsTheEnding() {
+        let mode = HandsFreeMode.insert
+        #expect(mode.output("Can you call, over?", removeWake: false, ending: "over") == .commit("Can you call?"))
+        #expect(mode.output(raw, removeWake: false, ending: ending) == .commit("Okay, so move it to Friday."))
+        #expect(mode.output("Over.", removeWake: false, ending: "over") == .discard)
+        #expect(mode.output("Send it.", removeWake: false, ending: "over") ==
+            .review("Send it.", title: "Check voice commands"))
+        #expect(HandsFreeMode.preview.output("Send it, thanks.", removeWake: false, ending: ending) ==
+            .review("Send it.", title: "Hands-free preview"))
+    }
+
     @Test func emptyOrDisabledDictationDoesNothing() {
         #expect(HandsFreeMode.off.output(raw, ending: ending) == .discard)
-        #expect(HandsFreeMode.insert.output("Okay. Thanks.", ending: ending) == .discard)
+        #expect(HandsFreeMode.insert.output("Okay, so. Thanks.", ending: ending) == .discard)
     }
 
     @Test func unclearCommandsTimeoutAndRetryOnlyShowDrafts() {

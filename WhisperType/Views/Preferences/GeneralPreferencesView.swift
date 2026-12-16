@@ -9,7 +9,7 @@ struct GeneralPreferencesView: View {
     @AppStorage(UserDefaultsKeys.keepTranscriptionInClipboard) private var keepTranscriptionInClipboard = false
     @AppStorage(UserDefaultsKeys.lowerSystemVolumeWhileRecording) private var lowerSystemVolumeWhileRecording = true
     @AppStorage(UserDefaultsKeys.useDarkIcon) private var useDarkIcon = false
-    @AppStorage(UserDefaultsKeys.showMenuBarIcon) private var showMenuBarIcon = false
+    @AppStorage(UserDefaultsKeys.showMenuBarIcon) private var hideDockIcon = false
 
     var orderedDevices: [InputDeviceManager.DeviceRecord] {
         inputDeviceManager.preferredDeviceOrder.compactMap { deviceId in
@@ -92,7 +92,7 @@ struct GeneralPreferencesView: View {
 
                 HStack {
                     Text("").frame(width: labelWidth + 8, alignment: .leading)
-                    Toggle("Hide Dock icon", isOn: $showMenuBarIcon)
+                    Toggle("Hide Dock icon", isOn: $hideDockIcon)
                 }
             }
         }

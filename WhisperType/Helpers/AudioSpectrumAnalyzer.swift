@@ -15,7 +15,7 @@ import Foundation
 ///
 /// Each call returns the loudest frame of the buffer it was given. Meter
 /// ballistics (attack and release) are SpectrumBarsView's job.
-/// Not thread-safe: SpectrumData calls it under its lock.
+/// SpectrumData confines each analyzer to the main actor.
 final class AudioSpectrumAnalyzer {
     static let bandCount = 28
 
@@ -51,8 +51,7 @@ final class AudioSpectrumAnalyzer {
     private var noiseFloor: [Float] = []
     private var bands = [Float](repeating: 0, count: bandCount)
 
-    // scratch buffers reused across calls, so the audio thread doesn't
-    // allocate per frame
+    // Reuse scratch buffers across calls to avoid allocating per frame.
     private var windowedSamples = [Float](repeating: 0, count: fftSize)
     private var realInput = [Float](repeating: 0, count: fftSize / 2)
     private var imaginaryInput = [Float](repeating: 0, count: fftSize / 2)

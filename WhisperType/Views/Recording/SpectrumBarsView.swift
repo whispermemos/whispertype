@@ -1,14 +1,9 @@
 import AppKit
+import Combine
 import SwiftUI
 
-/*
- * The "bars" recording visualization: a stationary, mirrored spectrum of thin bars,
- * lowest frequencies in the middle. Ported from Whisper Memos' WaveformView.
- *
- * Each bar is one solid color picked by its own level: blue when quiet, purple when loud.
- * A display link eases the bars toward the latest SpectrumData values every frame
- * (fast attack, slower release), redraws them, and skips work once they've settled.
- */
+/// A mirrored spectrum with low frequencies in the center. Core Animation
+/// interpolates between audio buffers, so the app does no per-frame drawing.
 struct SpectrumBarsView: NSViewRepresentable {
     let spectrumData: SpectrumData
 
@@ -25,73 +20,37 @@ final class SpectrumBarsNSView: NSView {
     private static let minimumBarHeight: CGFloat = 2
     /// Height limit of the outermost bars relative to the middle ones (0...1).
     private static let edgeDamping: CGFloat = 0.4
-    private static let attackSeconds = 0.021
-    private static let releaseSeconds = 0.087
+    private static let attackSeconds = 0.052
+    private static let releaseSeconds = 0.175
 
     /// Colors for silent and full bars, as sRGB components so blending them is cheap.
     private static let quietColor = NSColor.systemBlue.usingColorSpace(.sRGB)!
     private static let loudColor = NSColor.systemPurple.usingColorSpace(.sRGB)!
 
     private let spectrumData: SpectrumData
-    private var displayLink: CADisplayLink?
-    private var hasDrawn = false
-    private var displayedMagnitudes = [Float](repeating: 0, count: AudioSpectrumAnalyzer.bandCount)
+    private let bars = (0..<(AudioSpectrumAnalyzer.bandCount * 2)).map { _ in CALayer() }
+    private var subscription: AnyCancellable?
 
     init(spectrumData: SpectrumData) {
         self.spectrumData = spectrumData
         super.init(frame: .zero)
 
         wantsLayer = true
+        for bar in bars {
+            bar.cornerRadius = Self.barWidth / 2
+            layer?.addSublayer(bar)
+        }
+        subscription = spectrumData.$magnitudes.removeDuplicates().sink { [weak self] levels in
+            self?.updateBars(levels)
+        }
     }
 
     required init?(coder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
     }
 
-    /// Runs the display link only while the view is in a window.
-    override func viewDidMoveToWindow() {
-        super.viewDidMoveToWindow()
-        displayLink?.invalidate()
-        displayLink = nil
-
-        guard window != nil else { return }
-
-        let link = displayLink(target: self, selector: #selector(step(_:)))
-        // the source bands only update ~10x/sec; easing doesn't need 120 Hz
-        link.preferredFrameRateRange = CAFrameRateRange(minimum: 30, maximum: 60, preferred: 60)
-        link.add(to: .main, forMode: .common)
-        displayLink = link
-    }
-
-    @objc private func step(_ link: CADisplayLink) {
-        let target = spectrumData.magnitudes
-
-        // once the bars have settled on the target (e.g. in silence), skip the
-        // per-frame redraw until new audio arrives
-        let hasSettled = hasDrawn && zip(displayedMagnitudes, target)
-            .allSatisfy { abs($0 - $1) < 0.001 }
-        if hasSettled {
-            return
-        }
-
-        // time-based, so the bars move the same at 30 and 60 fps
-        let frameSeconds = link.targetTimestamp - link.timestamp
-        let attack = Float(1 - exp(-frameSeconds / Self.attackSeconds))
-        let release = Float(1 - exp(-frameSeconds / Self.releaseSeconds))
-
-        for index in displayedMagnitudes.indices {
-            let coefficient = target[index] > displayedMagnitudes[index] ? attack : release
-            displayedMagnitudes[index] += (target[index] - displayedMagnitudes[index]) * coefficient
-        }
-
-        needsDisplay = true
-    }
-
-    override func draw(_ dirtyRect: NSRect) {
-        guard bounds.width > 0, let context = NSGraphicsContext.current?.cgContext else { return }
-        hasDrawn = true
-        let bars = Array(displayedMagnitudes.reversed()) + displayedMagnitudes
-
+    override func layout() {
+        super.layout()
         let totalBarWidth = CGFloat(bars.count) * Self.barWidth
         let spacing = min(
             Self.barSpacing,
@@ -100,26 +59,43 @@ final class SpectrumBarsNSView: NSView {
         let contentWidth = totalBarWidth + CGFloat(bars.count - 1) * spacing
         let startX = max(0, (bounds.width - contentWidth) / 2)
 
-        for (index, magnitude) in bars.enumerated() {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        for (index, bar) in bars.enumerated() {
+            bar.position = CGPoint(
+                x: startX + CGFloat(index) * (Self.barWidth + spacing) + Self.barWidth / 2,
+                y: bounds.midY
+            )
+        }
+        updateBars(spectrumData.magnitudes)
+        CATransaction.commit()
+    }
+
+    private func updateBars(_ levels: [Float]?) {
+        guard !bounds.isEmpty else { return }
+        CATransaction.begin()
+        CATransaction.setAnimationTimingFunction(CAMediaTimingFunction(name: .easeOut))
+        if levels == nil { CATransaction.setDisableActions(true) }
+
+        let center = bars.count / 2
+        for band in 0..<center {
+            let magnitude = levels?[band] ?? 0
+            let right = center + band
             let height = max(
                 Self.minimumBarHeight,
-                CGFloat(magnitude) * bounds.height * Self.envelope(at: index, of: bars.count)
+                CGFloat(magnitude) * bounds.height * Self.envelope(at: right, of: bars.count)
             )
-            let rect = CGRect(
-                x: startX + CGFloat(index) * (Self.barWidth + spacing),
-                y: (bounds.height - height) / 2,
-                width: Self.barWidth,
-                height: height
-            )
-            context.setFillColor(Self.color(for: magnitude))
-            context.addPath(CGPath(
-                roundedRect: rect,
-                cornerWidth: Self.barWidth / 2,
-                cornerHeight: Self.barWidth / 2,
-                transform: nil
-            ))
-            context.fillPath()
+            let color = Self.color(for: magnitude)
+            let rising = height > bars[right].bounds.height
+            CATransaction.setAnimationDuration(rising ? Self.attackSeconds : Self.releaseSeconds)
+            for index in [center - 1 - band, right] {
+                let bar = bars[index]
+                if levels == nil { bar.removeAllAnimations() }
+                bar.bounds = CGRect(x: 0, y: 0, width: Self.barWidth, height: height)
+                bar.backgroundColor = color
+            }
         }
+        CATransaction.commit()
     }
 
     /// Blends from `quietColor` at 0 to `loudColor` at 1.

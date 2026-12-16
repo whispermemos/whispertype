@@ -33,7 +33,7 @@ struct CompletionStepView: View {
 
                     ShortcutView()
 
-                    Text("Enable Hands-Free in Settings. Say “Okay” to start and “over” or “thanks” to finish.")
+                    Text("Enable Hands-Free in Settings. Say “Okay, so” to start and “over” or “thanks” to finish.")
                         .multilineTextAlignment(.center)
                         .foregroundStyle(.secondary)
                         .font(.callout)

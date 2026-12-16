@@ -14,6 +14,7 @@ final class Dictation {
     }
 
     let id = UUID().uuidString
+    /// How capture started determines the wake prefix and Return preference.
     let voice: Bool
     private let decode: Decode
     private var blocks: [Block] = []
@@ -25,6 +26,7 @@ final class Dictation {
     private var speculative: (id: Int, job: Job)?
     private(set) var ending: String?
 
+    var usesVoiceCommands: Bool { voice || ending != nil }
     var duration: TimeInterval { Double(sampleCount) / SAMPLE_RATE }
     var blockCount: Int { blocks.count }
     var isOpening: Bool { blocks.isEmpty }

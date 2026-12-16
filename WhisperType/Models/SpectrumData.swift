@@ -1,40 +1,22 @@
 import AVFoundation
+import Combine
 
-/*
- * Holds the latest spectrum bands for SpectrumBarsView.
- * The audio tap calls `process` on its own thread a few times per second; the view's
- * display link reads `magnitudes` on the main thread every frame. A lock guards both
- * the analyzer and the latest bands, so the two threads never race.
- */
-final class SpectrumData: @unchecked Sendable {
-    private static let silence = [Float](repeating: 0, count: AudioSpectrumAnalyzer.bandCount)
-
-    private let lock = NSLock()
+/// RecordingEngine delivers visualization buffers on the main actor. Only
+/// the bars subscribe to these updates, so the rest of the window stays idle.
+@MainActor
+final class SpectrumData {
     private var analyzer = AudioSpectrumAnalyzer()
-    private var latestMagnitudes = silence
+    @Published private(set) var magnitudes: [Float]?
 
-    /// The latest bands (0...1), lowest frequency first.
-    var magnitudes: [Float] {
-        lock.withLock { latestMagnitudes }
-    }
-
-    /// Analyzes the first channel of a tap buffer. Call from the audio tap.
     func process(_ buffer: AVAudioPCMBuffer) {
-        guard let channel = buffer.floatChannelData?[0] else { return }
+        guard let analyzer, let channel = buffer.floatChannelData?[0] else { return }
         let samples = Array(UnsafeBufferPointer(start: channel, count: Int(buffer.frameLength)))
-        let sampleRate = buffer.format.sampleRate
-
-        lock.withLock {
-            guard let analyzer else { return }
-            latestMagnitudes = analyzer.analyze(samples: samples, sampleRate: sampleRate)
-        }
+        magnitudes = analyzer.analyze(samples: samples, sampleRate: buffer.format.sampleRate)
     }
 
-    /// Starts over with silence and a fresh noise floor, for a new recording.
+    /// Clear the previous recording's levels and adaptive noise floor.
     func reset() {
-        lock.withLock {
-            analyzer = AudioSpectrumAnalyzer()
-            latestMagnitudes = Self.silence
-        }
+        analyzer = AudioSpectrumAnalyzer()
+        magnitudes = nil
     }
 }

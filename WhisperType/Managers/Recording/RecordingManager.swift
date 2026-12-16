@@ -20,7 +20,7 @@ final class RecordingManager: ObservableObject {
     @Published var lastError: String?
     @Published private(set) var mode: HandsFreeMode
     @Published private(set) var paused = false
-    @Published private(set) var listenerStatus = "Off"
+    @Published private var inactiveStatus = "Off"
     @Published private(set) var listening = false
     @Published private(set) var warning: String?
     @Published private(set) var failed: Dictation?
@@ -64,6 +64,11 @@ final class RecordingManager: ObservableObject {
 
     // MARK: - Listener lifecycle
 
+    var listenerStatus: String {
+        guard listening else { return inactiveStatus }
+        return state == .recording ? "Listening for “over” or “thanks”" : "Listening for “Okay, so”"
+    }
+
     func launch() {
         let workspace = NSWorkspace.shared.notificationCenter
         let distributed = DistributedNotificationCenter.default()
@@ -98,7 +103,7 @@ final class RecordingManager: ObservableObject {
         guard mode != newMode else { return }
         mode = newMode
         UserDefaults.standard.set(newMode.rawValue, forKey: UserDefaultsKeys.handsFreeMode)
-        if failed?.voice == true { failed = nil }
+        if failed?.usesVoiceCommands == true { failed = nil }
         setPaused(false)
     }
 
@@ -106,10 +111,10 @@ final class RecordingManager: ObservableObject {
         paused = value
         UserDefaults.standard.set(value, forKey: UserDefaultsKeys.handsFreePaused)
         preview.close()
-        if session?.voice == true { discard() }
+        if session?.usesVoiceCommands == true { discard() }
         if state == .recording {
             // A shortcut dictation still owns the mic until it finishes.
-            listening = false
+            configureShortcutEndings()
         } else {
             closeMicrophone()
         }
@@ -142,7 +147,7 @@ final class RecordingManager: ObservableObject {
 
     private func prepareListener(afterDelay: Bool = false) {
         guard wantsListener else {
-            listenerStatus = mode == .off ? "Off" : "Paused"
+            inactiveStatus = mode == .off ? "Off" : "Paused"
             return
         }
         guard state == .idle else { return }
@@ -153,7 +158,7 @@ final class RecordingManager: ObservableObject {
             closeMicrophone()
         }
         preparation?.cancel()
-        listenerStatus = afterDelay ? "Reconnecting microphone…" : "Preparing Nano…"
+        inactiveStatus = afterDelay ? "Reconnecting microphone…" : "Preparing Nano…"
         preparation = Task { [weak self] in
             do {
                 if afterDelay { try await Task.sleep(for: .seconds(1)) }
@@ -162,7 +167,6 @@ final class RecordingManager: ObservableObject {
                 guard let self, self.wantsListener, self.state == .idle else { return }
                 try self.openMicrophone()
                 self.listening = true
-                self.listenerStatus = "Listening for “Okay”"
             } catch {
                 guard !Task.isCancelled, let self else { return }
                 self.pauseAfterError(error.localizedDescription)
@@ -172,8 +176,13 @@ final class RecordingManager: ObservableObject {
 
     private func pauseAfterError(_ message: String) {
         paused = true
-        closeMicrophone()
-        listenerStatus = message
+        if state == .recording, session?.voice == false {
+            // Keep recording so the user can still finish with the shortcut.
+            configureShortcutEndings()
+        } else {
+            closeMicrophone()
+        }
+        inactiveStatus = message
     }
 
     private func openMicrophone() throws {
@@ -224,7 +233,6 @@ final class RecordingManager: ObservableObject {
         if quietFrames == 94 { routeRetries = 0 }
         if state == .recording, let session {
             session.append(frame, probability: probability)
-            guard session.voice else { return }
         } else if state != .idle || !listening { return }
 
         let events = commands.push(frame, probability: probability)
@@ -271,7 +279,7 @@ final class RecordingManager: ObservableObject {
             emptyCheck?.cancel()
             if warning != nil { warning = nil }
         } else if quietFrames == 157 && active.isOpening {
-            // Five seconds after a bare “Okay”, close accidental activations.
+            // Five seconds after a bare “Okay, so”, close accidental activations.
             emptyCheck = Task { [weak self] in
                 guard await active.isEmptyWake(), !Task.isCancelled,
                       let self, self.session === active, self.state == .recording else { return }
@@ -298,12 +306,18 @@ final class RecordingManager: ObservableObject {
         guard state == .idle, !terminating, !suspended,
               UserDefaults.standard.bool(forKey: UserDefaultsKeys.hasSetup) else { return }
         preparation?.cancel()
-        checkTask?.cancel()
-        commands.reset()
         do {
             try openMicrophone()
+            configureShortcutEndings()
             begin(opening: nil)
         } catch { reportError(error.localizedDescription) }
+    }
+
+    private func configureShortcutEndings() {
+        checkTask?.cancel()
+        session?.invalidateCandidate()
+        listening = wantsListener
+        commands.startShortcut(detectEndings: listening)
     }
 
     private func begin(opening: [Float]?) {
@@ -400,8 +414,8 @@ final class RecordingManager: ObservableObject {
     private func deliver(_ raw: String, active: Dictation, retry: Bool, draft: String?) {
         guard !raw.isEmpty else { return }
         var text = raw
-        if active.voice {
-            switch mode.output(raw, ending: active.ending, draft: draft, retry: retry) {
+        if active.usesVoiceCommands {
+            switch mode.output(raw, removeWake: active.voice, ending: active.ending, draft: draft, retry: retry) {
             case .discard:
                 return
             case .review(let body, let title):

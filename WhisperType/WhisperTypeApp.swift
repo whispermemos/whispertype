@@ -112,9 +112,9 @@ let globalHistoryManager = HistoryManager()
     }
 
     private func updateMenubarIcon() {
-        let showMenubar = UserDefaults.standard.showMenuBarIcon
+        let hideDockIcon = UserDefaults.standard.showMenuBarIcon
 
-        NSApplication.shared.setActivationPolicy(showMenubar ? .accessory : .regular)
+        NSApplication.shared.setActivationPolicy(hideDockIcon ? .accessory : .regular)
         NSApp.activate(ignoringOtherApps: true)
     }
 
@@ -160,8 +160,8 @@ let globalHistoryManager = HistoryManager()
 @main
 struct WhisperTypeApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
-    @AppStorage(UserDefaultsKeys.showMenuBarIcon) private var showMenuBarIcon = false
-    @AppStorage(UserDefaultsKeys.handsFreeMode) private var handsFreeMode = HandsFreeMode.off.rawValue
+    @AppStorage(UserDefaultsKeys.showMenuBarIcon) private var hideDockIcon = false
+    @AppStorage(UserDefaultsKeys.handsFreeMode) private var handsFreeMode: HandsFreeMode = .off
 
     var body: some Scene {
         Group {
@@ -172,10 +172,8 @@ struct WhisperTypeApp: App {
                     .environmentObject(globalRecordingManager)
             }
 
-            MenuBarExtra(isInserted: Binding(
-                get: { showMenuBarIcon || handsFreeMode != HandsFreeMode.off.rawValue },
-                set: { showMenuBarIcon = $0 }
-            )) {
+            // Hands-free needs its own menu without writing its visibility back to the Dock preference.
+            MenuBarExtra(isInserted: handsFreeMode == .off ? $hideDockIcon : .constant(true)) {
                 MenubarView().environmentObject(globalRecordingManager)
             } label: {
                 ListenerIcon(recording: globalRecordingManager)

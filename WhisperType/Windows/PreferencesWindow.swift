@@ -22,7 +22,7 @@ struct PreferencesWindow: View {
 
             HandsFreePreferencesView()
                 .tabItem {
-                    Label("Hands-Free", systemImage: "waveform")
+                    Label("Hands-Free", image: "handsFree")
                 }
                 .tag(Tab.handsFree)
 

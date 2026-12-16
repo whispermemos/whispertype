@@ -27,9 +27,9 @@ struct HandsFreePreferencesView: View {
             }
 
             Grid(alignment: .leading, horizontalSpacing: 22, verticalSpacing: 8) {
-                GridRow { Text("Start"); Text("“Okay” after a short pause. Keep talking.") }
+                GridRow { Text("Start"); Text("Use the shortcut or say “Okay, so” after a pause.") }
                 GridRow { Text("Finish"); Text("Say “over” or “thanks” and pause for half a second.") }
-                GridRow { Text("Discard"); Text("Say “cancel dictation” on its own or press Esc.") }
+                GridRow { Text("Discard"); Text("Press Esc or, for voice starts, say “cancel dictation” alone.") }
             }
             Toggle("Press Return after pasting", isOn: $returnAfterPaste)
                 .disabled(recording.mode != .insert || !autoPaste)
@@ -48,7 +48,7 @@ struct HandsFreePreferencesView: View {
                 }
             }
             if recording.mode != .off {
-                Text("Since launch · \(recording.activations) starts · \(recording.finishes) spoken finishes · \(recording.cancellations) canceled")
+                Text("Since launch · \(recording.activations) voice starts · \(recording.finishes) spoken finishes · \(recording.cancellations) canceled")
                     .font(.callout).monospacedDigit()
             }
 

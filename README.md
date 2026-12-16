@@ -1,6 +1,6 @@
 # WhisperType
 
-Local dictation for macOS. Use a keyboard shortcut or say **“Okay, move the meeting to Friday, thanks.”** WhisperType pastes **“Move the meeting to Friday.”** into the focused text field.
+Local dictation for macOS. Use a keyboard shortcut or say **“Okay, so move the meeting to Friday, thanks.”** WhisperType pastes **“Move the meeting to Friday.”** into the focused text field.
 
 WhisperType runs Cohere Transcribe 2 Nano on Apple silicon. The first launch needs an internet connection to download the 365 MB model. After that, dictation works offline. No API key is required.
 
@@ -20,15 +20,15 @@ Listening is off by default. In **Settings → Hands-Free**, try **Preview** fir
 
 Choose **Paste** to paste with ⌘V wherever the cursor is when transcription finishes, just like shortcut dictation. If automatic paste is disabled in General, choose **Copy** to put the result on your clipboard.
 
-In **Hands-Free → Paste**, enable **Press Return after pasting** to submit a message or command automatically. This is off by default and independent of the shortcut setting.
+In **Hands-Free → Paste**, enable **Press Return after pasting** to submit a message or command automatically. This is off by default. A recording started with the shortcut uses the shortcut's Return setting, even when you finish by voice.
 
 | What to do | What to say |
 | --- | --- |
-| Start | After half a second of quiet, say “Okay” and keep talking. The usual waveform appears. |
-| Finish | Say “over” or “thanks” and leave half a second of quiet. The final word is removed. |
-| Cancel | Say “cancel dictation” on its own between pauses, or press Escape. |
+| Start | After half a second of quiet, say “Okay, so” and keep talking. The usual waveform appears. |
+| Finish | Say “over” or “thanks” and leave half a second of quiet. This works even if you started with the shortcut. The final word is removed. |
+| Cancel | Press Escape. If you started by voice, you can also say “cancel dictation” on its own between pauses. |
 
-Voice commands are in English. Any speaker, including voices from media or calls, can activate them. “Oh Kay” can sound like “Okay”. Pausing after a phrase like “talk it over” ends dictation and removes “over”. Start with the shortcut to dictate commands literally.
+Voice commands are in English. Any speaker, including voices from media or calls, can activate them. The wake phrase requires both words. Saying “Okay” alone leaves the listener idle. Pausing after a phrase like “talk it over” ends dictation and removes “over”. To dictate ending words literally, pause or turn off Hands-Free and use the shortcut.
 
 While listening, the microphone stays on. Pause or turn off listening from the menu bar to release the microphone and discard an active voice dictation. Locking the screen or sleeping also stops capture. An empty wake closes after about five seconds. Thirty seconds of quiet during voice dictation produces a temporary preview without pasting.
 
@@ -69,7 +69,7 @@ bundle exec fastlane mac bump_patch   # patch version and build number
 
 The app resamples microphone audio to 16 kHz mono. The bundled [Silero VAD v6.2.1 Core ML model](https://huggingface.co/aufklarer/Silero-VAD-v6.2.1-CoreML) runs on the CPU every 32 ms. A single [Cohere Transcribe 2 Nano checkpoint](https://huggingface.co/nativ-community/cohere-transcribe-2.0-nano-4bit) runs on the GPU with [mlx-audio-swift](https://github.com/Blaizzy/mlx-audio-swift).
 
-A short verbatim check reads the first word after a pause. The listener buffers the opening while recognition runs. During dictation, a pause of 192 ms starts an ending check. A match starts clean transcription while the listener waits for 512 ms of total quiet. Resuming speech cancels the pending finish. Long recordings are transcribed in blocks at natural pauses, with overlap only for forced splits. The app waits for all results and removes the confirmed commands at the edges.
+A short verbatim check reads the first two words after a pause. If the second word might be cut off, the listener checks once more with a longer clip. The listener buffers the opening while recognition runs. During dictation, a pause of 192 ms starts an ending check. A match starts clean transcription while the listener waits for 512 ms of total quiet. Resuming speech cancels the pending finish. Long recordings are transcribed in blocks at natural pauses, with overlap only for forced splits. The app waits for all results and removes the confirmed commands at the edges.
 
 ## License
 

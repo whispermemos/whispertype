@@ -43,8 +43,7 @@ actor LocalCohere {
     func warmUp() async throws {
         let model = try await model()
         guard !isWarm else { return }
-        // 192 ms of pre-roll plus 640 ms from speech onset, at 16 kHz.
-        _ = try recognize([Float](repeating: 0, count: 13_312), with: model)
+        _ = try recognize([Float](repeating: 0, count: VoiceCommands.openingSampleCount), with: model)
         isWarm = true
     }
 
@@ -54,7 +53,7 @@ actor LocalCohere {
     }
 
     private func recognize(_ samples: [Float], with model: CohereTranscribe2Model) throws -> String {
-        // Keep fillers. Dropping “um” in “um, okay” would turn it into a wake word.
+        // Keep fillers. Dropping “um” in “um, okay, so” would trigger dictation.
         let result = try model.generate(
             audio: MLXArray(samples),
             generationParameters: STTGenerateParameters(maxTokens: 48, temperature: 0, language: "en"),

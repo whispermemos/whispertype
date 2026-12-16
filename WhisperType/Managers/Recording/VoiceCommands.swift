@@ -14,9 +14,9 @@ struct VoiceCommands {
 
     private enum Phase {
         case listening
-        case opening(start: Int)
-        case checking(start: Int, id: Int)
-        case dictating(start: Int)
+        case opening(start: Int, length: Int)
+        case checking(start: Int, id: Int, canExtend: Bool)
+        case dictating(wakeStart: Int?)
         case done
     }
 
@@ -28,7 +28,9 @@ struct VoiceCommands {
 
     private static let pause = 16         // 512 ms
     private static let lookback = 6       // 192 ms before speech
-    private static let opening = 20       // 640 ms after onset
+    private static let opening = 25       // 800 ms for continuous speech
+    private static let extended = 47      // 1,504 ms if the second word might be cut off
+    static let openingSampleCount = (lookback + opening) * VAD_FRAME_SIZE
     private static let probeDelay = 6     // 192 ms after speech
     private static let tail = 40_000      // 2.5 seconds of PCM
     private static let capacity = 125     // at most four seconds, including inference latency
@@ -59,6 +61,14 @@ struct VoiceCommands {
         armed = quietFrames >= Self.pause
     }
 
+    /// Begin with an empty buffer so an in-flight wake or idle audio can't
+    /// become part of the shortcut recording. Only listen for endings.
+    mutating func startShortcut(detectEndings: Bool) {
+        reset()
+        phase = detectEndings ? .dictating(wakeStart: nil) : .done
+        armed = detectEndings
+    }
+
     mutating func push(_ samples: [Float], probability: Float) -> [Event] {
         if case .done = phase { return [] }
         frames.append(samples)
@@ -72,22 +82,22 @@ struct VoiceCommands {
             if armed {
                 armed = false
                 onset = cursor - 1
-                if case .listening = phase { phase = .opening(start: onset) }
+                if case .listening = phase { phase = .opening(start: onset, length: Self.opening) }
             }
         }
 
         switch phase {
-        case .opening(let start):
-            return checkOpening(start: start)
-        case .checking(let start, _):
+        case .opening(let start, let length):
+            return checkOpening(start: start, length: length)
+        case .checking(let start, _, _):
             // A stalled recognizer must never promote a truncated opening.
             if clipStart(start) < cursor - frames.count { return rejectOpening(start: start) }
-        case .dictating(let start):
+        case .dictating(let wakeStart):
             if quietFrames == 0 {
                 defer { pending = nil }
                 if case .finish = pending { return [.resume] }
             } else {
-                return checkPause(start: start)
+                return checkPause(wakeStart: wakeStart)
             }
         case .listening, .done:
             break
@@ -97,14 +107,19 @@ struct VoiceCommands {
 
     mutating func resolve(_ id: Int, transcript: String) -> [Event] {
         switch phase {
-        case .checking(let start, let expected) where id == expected:
-            guard Self.isWake(Self.words(transcript).first) else {
-                return rejectOpening(start: start)
+        case .checking(let start, let expected, let canExtend) where id == expected:
+            let tokens = Self.words(transcript)
+            // A short clip can end before “so” or partway through “something”.
+            // Give an ambiguous prefix one longer check within the same utterance.
+            if canExtend, onset == start, tokens.count <= 2, Self.startsWithOkay(tokens) {
+                phase = .opening(start: start, length: Self.extended)
+                return checkOpening(start: start, length: Self.extended)
             }
-            phase = .dictating(start: start)
+            guard Self.wakeEnd(in: tokens) != nil else { return rejectOpening(start: start) }
+            phase = .dictating(wakeStart: start)
             let opening = frames.suffix(cursor - clipStart(start)).flatMap { $0 }
             // A short dictation may have ended while the first decode was in flight.
-            return [.wake(samples: opening)] + checkPause(start: start)
+            return [.wake(samples: opening)] + checkPause(wakeStart: start)
 
         case .dictating:
             guard case .check(let expected, let isolated) = pending, id == expected else { return [] }
@@ -130,27 +145,27 @@ struct VoiceCommands {
         max(0, frame - Self.lookback)
     }
 
-    private mutating func checkOpening(start: Int) -> [Event] {
-        guard cursor - start >= Self.opening || quietFrames >= Self.pause else { return [] }
+    private mutating func checkOpening(start: Int, length: Int) -> [Event] {
+        guard cursor - start >= length || quietFrames >= Self.pause else { return [] }
         let first = clipStart(start)
-        let count = min(start + Self.opening, cursor) - first
+        let count = min(start + length, cursor) - first
         let audio = frames.suffix(cursor - first).prefix(count).flatMap { $0 }
         nextID += 1
-        phase = .checking(start: start, id: nextID)
+        phase = .checking(start: start, id: nextID, canExtend: length == Self.opening && quietFrames < Self.pause)
         return [.check(id: nextID, samples: audio)]
     }
 
     private mutating func rejectOpening(start: Int) -> [Event] {
         // A later utterance may already have begun after another full pause.
         if onset > start && clipStart(onset) >= cursor - frames.count {
-            phase = .opening(start: onset)
-            return checkOpening(start: onset)
+            phase = .opening(start: onset, length: Self.opening)
+            return checkOpening(start: onset, length: Self.opening)
         }
         phase = .listening
         return []
     }
 
-    private mutating func checkPause(start: Int) -> [Event] {
+    private mutating func checkPause(wakeStart: Int?) -> [Event] {
         guard heardSpeech, quietFrames >= Self.probeDelay else { return confirm() }
         heardSpeech = false
         // An isolated command needs its entire utterance, bounded by two pauses.
@@ -159,7 +174,8 @@ struct VoiceCommands {
         // Use the same clip we would have checked on the sixth quiet frame.
         let excessQuiet = quietFrames - Self.probeDelay
         let count = cursor - excessQuiet - clipStart(onset)
-        let isolated = onset > start && count * VAD_FRAME_SIZE <= Self.tail
+        // Only a voice-started recording can be discarded by speech.
+        let isolated = wakeStart.map { onset > $0 && count * VAD_FRAME_SIZE <= Self.tail } ?? false
         let tailFrames = (Self.tail + VAD_FRAME_SIZE - 1) / VAD_FRAME_SIZE
         let audio = frames.dropLast(excessQuiet).suffix(min(count, tailFrames)).flatMap { $0 }
         nextID += 1
@@ -191,11 +207,15 @@ struct VoiceCommands {
         text.matches(of: #/[\p{L}\p{N}]+(?:[-‐‑_'’][\p{L}\p{N}]+)*/#).map(\.output)
     }
 
-    private static func isWake(_ first: Substring?) -> Bool {
-        switch first?.lowercased() {
-        case "okay", "ok": true
-        default: false
-        }
+    private static func startsWithOkay(_ tokens: [Substring]) -> Bool {
+        guard let first = tokens.first?.lowercased() else { return false }
+        return first == "okay" || first == "ok"
+    }
+
+    /// Use the same two whole words for activation and for trimming the transcript.
+    private static func wakeEnd(in tokens: [Substring]) -> String.Index? {
+        guard tokens.count >= 2, startsWithOkay(tokens), tokens[1].lowercased() == "so" else { return nil }
+        return tokens[1].endIndex
     }
 
     /// Strip one confirmed command at each requested edge. If the clean transcript
@@ -205,8 +225,8 @@ struct VoiceCommands {
         let tokens = words(text)
         var body = text[...]
         if removeWake {
-            guard let first = tokens.first, isWake(first) else { return nil }
-            body = body[first.endIndex...].drop { $0.isWhitespace || ",.:!?;…—–".contains($0) }
+            guard let end = wakeEnd(in: tokens) else { return nil }
+            body = body[end...].drop { $0.isWhitespace || ",.:!?;…—–".contains($0) }
         }
         if let ending {
             guard let last = tokens.last, last.startIndex >= body.startIndex,
