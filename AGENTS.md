@@ -16,7 +16,7 @@ When adding a new key, add it to the `UserDefaultsKeys` struct first.
 
 ## Transcription
 
-All transcription runs locally on Apple silicon. `WhisperType/Helpers/LocalCohere.swift` shares one Cohere Transcribe 2 Nano model between verbatim command checks and clean dictation. `RecordingEngine` feeds the CPU Core ML Silero VAD and `VoiceCommands` handles opt-in hands-free activation and ending. Keep idle audio in bounded memory, separate from history and paste. With Hands-Free enabled and unpaused, shortcut recordings also accept “over” and “thanks” as endings. Preserve their opening words and shortcut Return preference.
+All transcription runs locally on Apple silicon. `WhisperType/Helpers/LocalCohere.swift` shares one Cohere Transcribe 2 Nano model between verbatim command checks and clean dictation. `RecordingEngine` feeds the CPU Core ML Silero VAD and `VoiceCommands` handles opt-in hands-free activation and ending. Keep idle audio in bounded memory, separate from history and paste. With Hands-Free enabled and unpaused, shortcut recordings also accept “over” and “thanks” as endings. Preserve their opening words. Both recording methods share the same Return preference for automatic pastes.
 
 ## Build & Deploy
 

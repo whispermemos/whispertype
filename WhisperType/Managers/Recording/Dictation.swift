@@ -14,7 +14,7 @@ final class Dictation {
     }
 
     let id = UUID().uuidString
-    /// How capture started determines the wake prefix and Return preference.
+    /// Only voice-started recordings have a wake phrase to remove.
     let voice: Bool
     private let decode: Decode
     private var blocks: [Block] = []

@@ -47,30 +47,27 @@ struct HandsFreeModeTests {
         }
     }
 
-    @Test func returnRequiresOptInForEachInputMethodAndAnAutomaticPaste() throws {
+    @Test func sharedReturnPreferenceOnlyAppliesToAutomaticPastes() throws {
         let suite = "WhisperTypeTests.\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
-        func action(voice: Bool, retry: Bool = false, canPaste: Bool = true) -> ClipboardAction {
-            .dictation(voice: voice, retry: retry, defaults: defaults, canPaste: canPaste)
+        func action(retry: Bool = false, canPaste: Bool = true) -> ClipboardAction {
+            .dictation(retry: retry, defaults: defaults, canPaste: canPaste)
         }
 
         defaults.set(true, forKey: UserDefaultsKeys.autoPasteText)
-        defaults.set(true, forKey: UserDefaultsKeys.wantsReturnAfterPaste)
-        #expect(action(voice: false) == .pasteAndReturn)
-        #expect(action(voice: true) == .paste)
-        #expect(action(voice: false, canPaste: false) == .copy)
-        #expect(action(voice: true, canPaste: false) == .copy)
+        #expect(action() == .paste)
 
-        defaults.set(false, forKey: UserDefaultsKeys.wantsReturnAfterPaste)
-        defaults.set(true, forKey: UserDefaultsKeys.handsFreeReturnAfterPaste)
-        #expect(action(voice: false) == .paste)
-        #expect(action(voice: true) == .pasteAndReturn)
-        #expect(action(voice: true, retry: true) == .copy)
-        #expect(action(voice: false, retry: true) == .copy)
+        defaults.set(true, forKey: UserDefaultsKeys.wantsReturnAfterPaste)
+        #expect(action() == .pasteAndReturn)
+        #expect(action(canPaste: false) == .copy)
+        #expect(action(retry: true) == .copy)
 
         defaults.set(false, forKey: UserDefaultsKeys.autoPasteText)
-        #expect(action(voice: true) == .copy)
-        #expect(action(voice: false) == .copy)
+        #expect(action() == .copy)
+
+        defaults.set(true, forKey: UserDefaultsKeys.autoPasteText)
+        defaults.set(false, forKey: UserDefaultsKeys.wantsReturnAfterPaste)
+        #expect(action() == .paste)
     }
 }

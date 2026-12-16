@@ -20,7 +20,7 @@ Listening is off by default. In **Settings → Hands-Free**, try **Preview** fir
 
 Choose **Paste** to paste with ⌘V wherever the cursor is when transcription finishes, just like shortcut dictation. If automatic paste is disabled in General, choose **Copy** to put the result on your clipboard.
 
-In **Hands-Free → Paste**, enable **Press Return after pasting** to submit a message or command automatically. This is off by default. A recording started with the shortcut uses the shortcut's Return setting, even when you finish by voice.
+**Press Return after pasting** applies to both shortcut and hands-free dictation. You can change it on the main screen or in **Settings → Hands-Free**. It's off by default. Enabling it can send a message or run a command after an automatic paste.
 
 | What to do | What to say |
 | --- | --- |

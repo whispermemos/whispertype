@@ -26,7 +26,6 @@ struct UserDefaultsKeys {
     static let lowerSystemVolumeWhileRecording = "lowerSystemVolumeWhileRecording"
     static let handsFreePaused = "handsFreePaused"
     static let handsFreeMode = "handsFreeMode"
-    static let handsFreeReturnAfterPaste = "handsFreeReturnAfterPaste"
 }
 
 extension UserDefaults {

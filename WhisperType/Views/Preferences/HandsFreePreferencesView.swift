@@ -2,7 +2,6 @@ import SwiftUI
 
 struct HandsFreePreferencesView: View {
     @EnvironmentObject private var recording: RecordingManager
-    @AppStorage(UserDefaultsKeys.handsFreeReturnAfterPaste) private var returnAfterPaste = false
     @AppStorage(UserDefaultsKeys.autoPasteText) private var autoPaste = true
     @AppStorage(UserDefaultsKeys.hasSetup) private var hasSetup = false
 
@@ -31,8 +30,7 @@ struct HandsFreePreferencesView: View {
                 GridRow { Text("Finish"); Text("Say “over” or “thanks” and pause for half a second.") }
                 GridRow { Text("Discard"); Text("Press Esc or, for voice starts, say “cancel dictation” alone.") }
             }
-            Toggle("Press Return after pasting", isOn: $returnAfterPaste)
-                .disabled(recording.mode != .insert || !autoPaste)
+            ReturnAfterPasteToggle()
             Divider()
             HStack {
                 Image(systemName: recording.listening ? "mic.fill" : "mic.slash")

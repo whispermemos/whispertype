@@ -428,7 +428,7 @@ final class RecordingManager: ObservableObject {
         historyManager.setEntry(HistoryEntry(
             sessionId: active.id, blockCount: max(0, active.blockCount - 1),
             transcription: text, state: .success, timestamp: Date(), duration: active.duration))
-        copyAndInsert(text, action: .dictation(voice: active.voice, retry: retry))
+        copyAndInsert(text, action: .dictation(retry: retry))
     }
 
     private func reportError(_ message: String) {

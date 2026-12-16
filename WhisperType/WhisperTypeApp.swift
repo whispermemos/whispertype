@@ -41,7 +41,6 @@ let globalHistoryManager = HistoryManager()
             UserDefaultsKeys.hideFailedSheet: false,
             UserDefaultsKeys.autoPasteText: true,
             UserDefaultsKeys.wantsReturnAfterPaste: false,
-            UserDefaultsKeys.handsFreeReturnAfterPaste: false,
             UserDefaultsKeys.showMenuBarIcon: false,
             UserDefaultsKeys.lowerSystemVolumeWhileRecording: true,
         ])
