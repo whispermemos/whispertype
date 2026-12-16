@@ -6,7 +6,6 @@
 //
 
 import AppKit
-import Accessibility
 import Carbon
 
 /// Represents saved clipboard content that can be restored later
@@ -39,22 +38,35 @@ private struct SavedClipboardContent {
     }
 }
 
-func copyAndInsert(_ text: String, shouldPaste: Bool) {
-    // Check if auto-pasting is enabled
-    let defaults = UserDefaults.standard
-    let autoPasteText = defaults.object(forKey: UserDefaultsKeys.autoPasteText) as? Bool ?? true
-    let willPaste = shouldPaste && autoPasteText
-    
-    // Save current clipboard contents if we're going to paste
-    let savedClipboard: SavedClipboardContent? = willPaste ? SavedClipboardContent(from: NSPasteboard.general) : nil
-    
-    // Copy text to clipboard
-    NSPasteboard.general.clearContents()
-    NSPasteboard.general.setString(text, forType: .string)
-    
-    if !willPaste {
+enum ClipboardAction {
+    case copy, paste, pasteAndReturn
+
+    static func dictation(
+        voice: Bool, retry: Bool, defaults: UserDefaults = .standard,
+        canPaste: Bool = CGPreflightPostEventAccess()
+    ) -> Self {
+        // When Accessibility was skipped or revoked, keep the text available
+        // for manual paste instead of restoring the old clipboard.
+        guard canPaste, !retry, defaults.bool(forKey: UserDefaultsKeys.autoPasteText) else { return .copy }
+        let returnKey = voice ? UserDefaultsKeys.handsFreeReturnAfterPaste : UserDefaultsKeys.wantsReturnAfterPaste
+        return defaults.bool(forKey: returnKey) ? .pasteAndReturn : .paste
+    }
+}
+
+@MainActor
+func copyAndInsert(_ text: String, action: ClipboardAction) {
+    guard !text.isEmpty else { return }
+    let willPaste = action != .copy
+    let pasteboard = NSPasteboard.general
+    let savedClipboard = willPaste ? SavedClipboardContent(from: pasteboard) : nil
+    pasteboard.clearContents()
+    guard pasteboard.setString(text, forType: .string) else {
+        savedClipboard?.restore(to: pasteboard)
         return
     }
+    let changeCount = pasteboard.changeCount
+
+    guard willPaste else { return }
 
     let commandKeyDown = CGEventFlags(rawValue: CGEventFlags.maskCommand.rawValue)
 
@@ -71,64 +83,33 @@ func copyAndInsert(_ text: String, shouldPaste: Bool) {
     keyDown.flags = commandKeyDown
     keyUp.flags = commandKeyDown
 
-    // Post the events to simulate Command-V
+    // Custom editors may accept Command-V without exposing an Accessibility text field.
+    let submitPID = action == .pasteAndReturn ? NSWorkspace.shared.frontmostApplication?.processIdentifier : nil
     keyDown.post(tap: .cghidEventTap)
     keyUp.post(tap: .cghidEventTap)
 
     // Optionally press Return to submit, e.g. send a message in a terminal or chat.
     // Wait briefly so the target app finishes handling the paste first.
-    if defaults.bool(forKey: UserDefaultsKeys.wantsReturnAfterPaste) {
+    if let submitPID {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+            guard NSWorkspace.shared.frontmostApplication?.processIdentifier == submitPID,
+                  pasteboard.changeCount == changeCount else { return }
             pressReturn()
         }
     }
 
     // Restore clipboard contents after a short delay to ensure paste completes
     // (unless user wants to keep transcription in clipboard)
-    let keepTranscriptionInClipboard = defaults.bool(forKey: UserDefaultsKeys.keepTranscriptionInClipboard)
-    if let savedClipboard = savedClipboard, !keepTranscriptionInClipboard {
+    let keepTranscriptionInClipboard = UserDefaults.standard.bool(forKey: UserDefaultsKeys.keepTranscriptionInClipboard)
+    if !keepTranscriptionInClipboard {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
-            savedClipboard.restore(to: NSPasteboard.general)
+            guard pasteboard.changeCount == changeCount else { return }
+            if let savedClipboard {
+                savedClipboard.restore(to: pasteboard)
+            } else {
+                pasteboard.clearContents()
+            }
         }
-    }
-
-    let options = [
-        kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true as CFBoolean
-    ]
-    guard AXIsProcessTrustedWithOptions(options as CFDictionary) else {
-        return
-    }
-
-    // Get system wide element
-    let systemWide = AXUIElementCreateSystemWide()
-
-    // Get focused element
-    var focusedElement: AnyObject?
-    guard
-        AXUIElementCopyAttributeValue(
-            systemWide, kAXFocusedUIElementAttribute as CFString, &focusedElement) == .success,
-        let focusedElement = focusedElement
-    else {
-        return
-    }
-
-    let element = focusedElement as! AXUIElement
-
-    // Check if we can set the value
-    var isSettable: DarwinBoolean = false
-    guard
-        AXUIElementIsAttributeSettable(element, kAXValueAttribute as CFString, &isSettable)
-            == .success,
-        isSettable.boolValue
-    else {
-        return
-    }
-
-    // Set the value
-    let error = AXUIElementSetAttributeValue(
-        element, kAXValueAttribute as CFString, text as CFTypeRef)
-    guard error == .success else {
-        return
     }
 }
 

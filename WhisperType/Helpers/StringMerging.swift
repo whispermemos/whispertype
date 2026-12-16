@@ -128,7 +128,7 @@ func merge(leftString: String, rightString: String) -> String {
     var highestSimilarity = 0.0
     var bestAmount = 0
 
-    for amount in stride(from: shorterLength - 1, through: 1, by: -1) {
+    for amount in stride(from: shorterLength, through: 1, by: -1) {
         let leftBit = left.suffix(amount)
         let rightBit = right.prefix(amount)
         let similarity = leftBit.calculateSimilarity(other: rightBit)

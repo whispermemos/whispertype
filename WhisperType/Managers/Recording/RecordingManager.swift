@@ -1,481 +1,478 @@
-//
-//  RecordingManager.swift
-//  WhisperType
-//
-//  Created by Vojtech Rinik on 13/12/2024.
-//
-
-import AVFoundation
-import Accessibility
 import AppKit
-import AudioKit
+import AVFoundation
 import Combine
-import SimplyCoreAudio
 
 enum RecordingState {
-    case idle
-    case preparing
-    case recording
-    case transcribing
+    case idle, recording, transcribing
 }
 
 let SAMPLE_RATE: Double = 16000
-let VAD_FRAME_SIZE = 512
+let VAD_FRAME_SIZE = SileroModel.frameSize
 
-class RecordingManager: ObservableObject {
-    @Published private(set) var state: RecordingState = .idle
-    @Published private(set) var duration: TimeInterval = 0
-
+/// The mic may stay open in .idle. Only a dictation owns the recording UI,
+/// volume ducking, paragraph hotkey, transcript and eventual paste.
+@MainActor
+final class RecordingManager: ObservableObject {
+    @Published private(set) var state: RecordingState = .idle {
+        didSet { hotkeyManager.state = state }
+    }
     @Published var isStartingParagraph = false
-    @Published var isSpeaking = false
     @Published var lastError: String?
+    @Published private(set) var mode: HandsFreeMode
+    @Published private(set) var paused = false
+    @Published private(set) var listenerStatus = "Off"
+    @Published private(set) var listening = false
+    @Published private(set) var warning: String?
+    @Published private(set) var failed: Dictation?
+    @Published private(set) var activations = 0
+    @Published private(set) var finishes = 0
+    @Published private(set) var cancellations = 0
 
-    // Session
-    internal var sessionId: String?
-    var soundwaveData = SoundwaveData()
+    let soundwaveData = SoundwaveData()
     let spectrumData = SpectrumData()
-    internal var samplesStore = SamplesStore(sampleRate: SAMPLE_RATE)
-    private var transcriptStore = TranscriptStore()
-    private var durationTimer: Timer?
-
-    // Other managers
     private let inputDeviceManager: InputDeviceManager
-    private let hotkeyManager: HotkeyManager
     private let historyManager: HistoryManager
-    private let uploadingManager: UploadingManager
-
-    // Audio stuff
+    private let hotkeyManager = HotkeyManager()
+    private let volume = SystemAudioVolumeController()
+    private let preview = DictationPreview()
     private var engine: RecordingEngine?
-    private let vadSampleChunker: SampleChunker
-    private var vad: SpeechPauseDetector?
-    private let systemAudioVolumeController = SystemAudioVolumeController()
+    private var commands = VoiceCommands()
+    private var session: Dictation?
+    private var checkTask: Task<Void, Never>?
+    private var finalTask: Task<Void, Never>?
+    private var preparation: Task<Void, Never>?
+    private var emptyCheck: Task<Void, Never>?
+    private var observers: Set<AnyCancellable> = []
+    private enum Suspension { case sleep, lock, inactive }
+    private var suspensions: Set<Suspension> = []
+    private var suspended: Bool { !suspensions.isEmpty }
+    private var terminating = false
+    private var quietFrames = 0
+    private var routeRetries = 0
 
-    // Threads
-    private let processingQueue = DispatchQueue(
-        label: "com.whispermemos.WhisperType.processingQueue",
-        qos: .background)
-
-    // MARK: - Lifecycle
-
-    init(
-        inputDeviceManager: InputDeviceManager,
-        historyManager: HistoryManager
-    ) {
+    init(inputDeviceManager: InputDeviceManager, historyManager: HistoryManager) {
         self.inputDeviceManager = inputDeviceManager
         self.historyManager = historyManager
+        mode = HandsFreeMode(rawValue: UserDefaults.standard.string(forKey: UserDefaultsKeys.handsFreeMode) ?? "") ?? .off
 
-        self.vadSampleChunker = SampleChunker(chunkSize: VAD_FRAME_SIZE)
-        self.uploadingManager = UploadingManager()
-
-        self.hotkeyManager = HotkeyManager()
-
-        self.hotkeyManager.onToggleRecording = { [weak self] in
-            self?.toggleRecording()
-        }
-
-        self.hotkeyManager.onStopRecording = { [weak self] in
-            self?.stopRecording()
-        }
-
-        self.hotkeyManager.onCancelRecording = { [weak self] in
-            self?.stopRecording(discard: true)
-        }
-
-        self.hotkeyManager.onNewParagraph = { [weak self] in
-            self?.startNewParagraph()
-        }
-
-        self.vad = try? SpeechPauseDetector()
-
-        self.vad?.onFinishSpeaking = { [weak self] in
-            self?.handleFinishedSpeaking()
-        }
-
+        paused = UserDefaults.standard.bool(forKey: UserDefaultsKeys.handsFreePaused)
+        hotkeyManager.onToggleRecording = { [weak self] in self?.toggleRecording() }
+        hotkeyManager.onCancelRecording = { [weak self] in self?.discard() }
+        hotkeyManager.onNewParagraph = { [weak self] in self?.startNewParagraph() }
         SoundEffectManager.shared.prepare()
     }
 
-    // MARK: - Actions
+    // MARK: - Listener lifecycle
+
+    func launch() {
+        let workspace = NSWorkspace.shared.notificationCenter
+        let distributed = DistributedNotificationCenter.default()
+        // A Mac can wake while still locked or switched to another user.
+        func observe(_ center: NotificationCenter, _ name: Notification.Name,
+                     _ reason: Suspension, _ inactive: Bool) {
+            center.publisher(for: name)
+                .receive(on: DispatchQueue.main)
+                .sink { [weak self] _ in self?.suspend(reason, inactive: inactive) }
+                .store(in: &observers)
+        }
+        observe(workspace, NSWorkspace.willSleepNotification, .sleep, true)
+        observe(workspace, NSWorkspace.didWakeNotification, .sleep, false)
+        observe(workspace, NSWorkspace.sessionDidResignActiveNotification, .inactive, true)
+        observe(workspace, NSWorkspace.sessionDidBecomeActiveNotification, .inactive, false)
+        observe(distributed, .init("com.apple.screenIsLocked"), .lock, true)
+        observe(distributed, .init("com.apple.screenIsUnlocked"), .lock, false)
+
+        inputDeviceManager.$preferredDeviceOrder.combineLatest(inputDeviceManager.$availableDevices)
+            .debounce(for: .milliseconds(500), scheduler: DispatchQueue.main)
+            .map { [inputDeviceManager] _ in inputDeviceManager.getPreferredDevice()?.uid }
+            .removeDuplicates()
+            .sink { [weak self] _ in
+                guard let self, self.listening else { return }
+                self.prepareListener()
+            }
+            .store(in: &observers)
+        prepareListener()
+    }
+
+    func setMode(_ newMode: HandsFreeMode) {
+        guard mode != newMode else { return }
+        mode = newMode
+        UserDefaults.standard.set(newMode.rawValue, forKey: UserDefaultsKeys.handsFreeMode)
+        if failed?.voice == true { failed = nil }
+        setPaused(false)
+    }
+
+    func setPaused(_ value: Bool) {
+        paused = value
+        UserDefaults.standard.set(value, forKey: UserDefaultsKeys.handsFreePaused)
+        preview.close()
+        if session?.voice == true { discard() }
+        if state == .recording {
+            // A shortcut dictation still owns the mic until it finishes.
+            listening = false
+        } else {
+            closeMicrophone()
+        }
+        routeRetries = 0
+        prepareListener()
+    }
+
+    private func suspend(_ reason: Suspension, inactive: Bool) {
+        let wasSuspended = suspended
+        if inactive { suspensions.insert(reason) } else { suspensions.remove(reason) }
+        guard wasSuspended != suspended else { return }
+        if suspended {
+            preview.close()
+            if state != .idle { discard() }
+            closeMicrophone()
+        }
+        prepareListener()
+    }
+
+    func prepareToTerminate() {
+        terminating = true
+        if session?.voice == true { discard() }
+        if state != .recording { closeMicrophone() }
+    }
+
+    private var wantsListener: Bool {
+        mode != .off && !paused && !suspended && !terminating &&
+            UserDefaults.standard.bool(forKey: UserDefaultsKeys.hasSetup)
+    }
+
+    private func prepareListener(afterDelay: Bool = false) {
+        guard wantsListener else {
+            listenerStatus = mode == .off ? "Off" : "Paused"
+            return
+        }
+        guard state == .idle else { return }
+        // A microphone preference change during dictation takes effect here
+        // when we return to idle, without interrupting the recording.
+        if let engine {
+            guard !engine.usesPreferredDevice else { return }
+            closeMicrophone()
+        }
+        preparation?.cancel()
+        listenerStatus = afterDelay ? "Reconnecting microphone…" : "Preparing Nano…"
+        preparation = Task { [weak self] in
+            do {
+                if afterDelay { try await Task.sleep(for: .seconds(1)) }
+                try await LocalCohere.shared.warmUp()
+                try Task.checkCancellation()
+                guard let self, self.wantsListener, self.state == .idle else { return }
+                try self.openMicrophone()
+                self.listening = true
+                self.listenerStatus = "Listening for “Okay”"
+            } catch {
+                guard !Task.isCancelled, let self else { return }
+                self.pauseAfterError(error.localizedDescription)
+            }
+        }
+    }
+
+    private func pauseAfterError(_ message: String) {
+        paused = true
+        closeMicrophone()
+        listenerStatus = message
+    }
+
+    private func openMicrophone() throws {
+        guard engine == nil else { return }
+        guard AVCaptureDevice.authorizationStatus(for: .audio) == .authorized else {
+            throw RecordingError("Allow microphone access in System Settings → Privacy & Security.")
+        }
+        let input = RecordingEngine(inputDevices: inputDeviceManager, sampleRate: SAMPLE_RATE, bufferSize: VAD_FRAME_SIZE)
+        switch SoundwaveStyle.current {
+        case .waves: input.onVolumeBuffer = { [weak self] in self?.soundwaveData.setBuffer($0) }
+        case .bars: input.onSpectrumBuffer = { [spectrumData] in spectrumData.process($0) }
+        }
+        input.onFrame = { [weak self] in self?.receive($0, probability: $1) }
+        input.onInterruption = { [weak self] message in self?.interrupted(message) }
+        try input.start()
+        engine = input
+    }
+
+    private func closeMicrophone() {
+        preparation?.cancel()
+        checkTask?.cancel()
+        engine?.stop()
+        engine = nil
+        commands.reset()
+        quietFrames = 0
+        listening = false
+    }
+
+    private func interrupted(_ message: String) {
+        closeMicrophone()
+        if state == .recording {
+            discard()
+            reportError("Recording interrupted. Nothing was pasted. \(message)")
+        } else if wantsListener {
+            routeRetries += 1
+            if routeRetries <= 3 {
+                prepareListener(afterDelay: true)
+            } else {
+                pauseAfterError(message)
+            }
+        }
+    }
+
+    // MARK: - Capture
+
+    private func receive(_ frame: [Float], probability: Float) {
+        quietFrames = probability < 0.35 ? quietFrames + 1 : 0
+        if quietFrames == 94 { routeRetries = 0 }
+        if state == .recording, let session {
+            session.append(frame, probability: probability)
+            guard session.voice else { return }
+        } else if state != .idle || !listening { return }
+
+        let events = commands.push(frame, probability: probability)
+        handle(events)
+        if state == .recording, let session, session.voice { checkInactivity(session) }
+    }
+
+    private func handle(_ events: [VoiceCommands.Event]) {
+        for event in events {
+            switch event {
+            case .check(let id, let samples):
+                checkTask?.cancel()
+                checkTask = Task(priority: .high) { [weak self] in
+                    do {
+                        let text = try await LocalCohere.shared.recognize(samples)
+                        guard !Task.isCancelled, let self else { return }
+                        let events = self.commands.resolve(id, transcript: text)
+                        self.handle(events)
+                    } catch {
+                        guard !Task.isCancelled, let self else { return }
+                        if self.session?.voice == true { self.discard() }
+                        self.pauseAfterError(error.localizedDescription)
+                    }
+                }
+            case .wake(let samples):
+                guard state == .idle, wantsListener else { return }
+                activations += 1
+                begin(opening: samples)
+            case .candidate(let id):
+                session?.prepareFinish(id: id)
+            case .resume:
+                session?.invalidateCandidate()
+            case .finish(let id):
+                finishes += 1
+                finalize(candidate: id, ending: commands.ending)
+            case .cancel:
+                discard()
+            }
+        }
+    }
+
+    private func checkInactivity(_ active: Dictation) {
+        if quietFrames == 0 {
+            emptyCheck?.cancel()
+            if warning != nil { warning = nil }
+        } else if quietFrames == 157 && active.isOpening {
+            // Five seconds after a bare “Okay”, close accidental activations.
+            emptyCheck = Task { [weak self] in
+                guard await active.isEmptyWake(), !Task.isCancelled,
+                      let self, self.session === active, self.state == .recording else { return }
+                self.discard()
+            }
+        } else if quietFrames == 781 {
+            warning = "Pausing in 5 seconds"
+        } else if quietFrames >= 938 {
+            finalize(draft: "Paused after 30 seconds of silence")
+        }
+    }
+
+    // MARK: - Session lifecycle
 
     private func toggleRecording() {
-        // Only handle recording if setup is complete
-        guard UserDefaults.standard.bool(forKey: UserDefaultsKeys.hasSetup) else {
-            return
-        }
-
-        if state == .recording {
-            stopRecording()
-        } else if state == .idle {
-            startRecording()
-        } else if state == .transcribing {
-            uploadingManager.cancelUpload()
+        switch state {
+        case .idle: startRecording()
+        case .recording: stopRecording()
+        case .transcribing: discard()
         }
     }
-
-    // MARK: - Starting recording
 
     func startRecording() {
-        state = .recording
-        globalWindowManager.showRecordingWindow()
-        SoundEffectManager.shared.playStartSound()
-        if UserDefaults.standard.bool(forKey: UserDefaultsKeys.lowerSystemVolumeWhileRecording) {
-            systemAudioVolumeController.lowerSystemVolumeForRecording()
-        }
-
-        hotkeyManager.isRecording = true
-        self.doStartRecording()
-    }
-
-    func doStartRecording() {
-        let dateFormatter = DateFormatter()
-        dateFormatter.dateFormat = "yyyyMMdd_HHmmss_SSS"
-        sessionId = dateFormatter.string(from: Date())
-        samplesStore.reset()
-        transcriptStore.reset()
-
-        // Setup audio engine before recording
-        setupAudioEngine()
-
-        DispatchQueue.global(qos: .userInitiated).async {
-            do {
-                try self.engine?.start()
-
-                DispatchQueue.main.async {
-                    self.state = .recording
-                    self.startDurationTimer()
-                }
-            } catch {
-                DispatchQueue.main.async {
-                    print("Could not start recording: \(error)")
-                    self.systemAudioVolumeController.restoreSystemVolume()
-                    self.state = .idle
-                    globalWindowManager.hideRecordingWindow()
-                }
-            }
-        }
-    }
-
-    func startDurationTimer() {
-        self.duration = 0
-        self.durationTimer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) {
-            [weak self] _ in
-            self?.duration += 0.1
-        }
-    }
-
-    // MARK: - Stopping recording
-
-    func stopRecording(discard: Bool = false) {
-        systemAudioVolumeController.restoreSystemVolume()
-        guard let sessionId = sessionId else { return }
-
-        durationTimer?.invalidate()
-        durationTimer = nil
-
-        vad?.finish()
-        engine?.stop()
-
-        SoundEffectManager.shared.playEndSound()
-
-        samplesStore.finishSegment()
-        _ = finishBlock(sessionId: sessionId, isFinal: true, discard: discard)
-
-        if discard {
-            self.setIdleState()
-            return
-        }
-
-        self.state = .transcribing
-    }
-
-    // MARK: - Audio stuff
-
-    private func setupAudioEngine() {
-        let engine = RecordingEngine(
-            inputDevices: inputDeviceManager,
-            sampleRate: SAMPLE_RATE,
-            bufferSize: VAD_FRAME_SIZE
-        )
-
-        // Only feed the visualization that's shown
-        switch SoundwaveStyle.current {
-        case .waves:
-            engine.onVolumeBuffer = { [weak self] buffer in
-                self?.soundwaveData.setBuffer(buffer)
-            }
-        case .bars:
-            spectrumData.reset()
-            engine.onSpectrumBuffer = { [spectrumData] buffer in
-                spectrumData.process(buffer)
-            }
-        }
-
-        engine.onVadBuffer = { [weak self] buffer in
-            self?.handleBuffer(buffer)
-        }
-
-        self.engine = engine
-    }
-
-    internal func handleBuffer(_ buffer: AVAudioPCMBuffer) {
-        let samples = getSamples(buffer: buffer)
-
-        // Append samples to the current segment
-        samplesStore.addToCurrent(samples)
-
-        // Split sample into chunks for VAD
-        let chunks = vadSampleChunker.process(samples: samples)
-
-        guard let vad = vad else { return }
-
-        for chunk in chunks {
-            vad.process(audioFrame: chunk)
-        }
-    }
-
-    // MARK: - Splitting into blocks
-
-    private func handleFinishedSpeaking() {
-        print("⚠️ Break in speech was detected!")
-        guard let sessionId = sessionId else { return }
-
-        samplesStore.finishSegment()
-
-        if samplesStore.currentBlockDuration > 30 {
-            finishBlock(sessionId: sessionId, isFinal: false)
-        }
-
-        DispatchQueue.main.async {
-            self.isSpeaking = false
-        }
-    }
-
-    @discardableResult
-    internal func finishBlock(sessionId: String, isFinal: Bool, discard: Bool = false) -> Int {
-
-        let startedManually = isCurrentBlockStartedManually()
-
-        let (range, index) = samplesStore.finishBlock(extendingFromPrevious: !startedManually)
-        let finalDuration = samplesStore.getDuration(range)
-
-        print(
-            "⏱️ Finished block \(index). duration: \(finalDuration) isFinal: \(isFinal), startedManually: \(startedManually)"
-        )
-
-        if discard {
-            return index
-        }
-
-        Task {
-            await uploadBlock(sessionId: sessionId, number: index, range: range, isFinal: isFinal)
-        }
-
-        return index
-    }
-
-    private func isCurrentBlockStartedManually() -> Bool {
-        if let lastIndex = samplesStore.lastBlockIndex, transcriptStore.hasParagraphAt(lastIndex) {
-            return true
-        } else {
-            return false
-        }
-    }
-
-    // MARK: - Uploading
-
-    private func uploadBlock(sessionId: String, number: Int, range: Range<Int>, isFinal: Bool) async
-    {
-        if isFinal {
-            print("🎯 Setting final block number to \(number)")
-            transcriptStore.finalNumber = number
-        }
-
-        let blockSamples = samplesStore.getBlockSamples(range)
-        let compressedBlockUrl = createAudioURL(sessionId, number, compressed: true)
-
+        guard state == .idle, !terminating, !suspended,
+              UserDefaults.standard.bool(forKey: UserDefaultsKeys.hasSetup) else { return }
+        preparation?.cancel()
+        checkTask?.cancel()
+        commands.reset()
         do {
-            try writeAudioSamplesToAACFile(
-                samples: blockSamples, sampleRate: SAMPLE_RATE, outputURL: compressedBlockUrl)
-        } catch {
-            print("failed to write the file: \(error)")
-            setIdleState()
-
-        }
-
-        await uploadBlockFile(
-            sessionId: sessionId,
-            number: number,
-            url: compressedBlockUrl,
-            isFinal: isFinal,
-            shouldPaste: true
-        )
+            try openMicrophone()
+            begin(opening: nil)
+        } catch { reportError(error.localizedDescription) }
     }
 
-    private func uploadBlockFile(
-        sessionId: String, number: Int, url: URL, isFinal: Bool, shouldPaste: Bool
-    ) async {
-        guard let data = NSData(contentsOf: url) else { return }
-
-        print("📦 Uploading block \(number) at \(url) with size: \(data.length / 1024) KB")
-
-        let result = await uploadingManager.uploadRecording(blockNumber: number, audioURL: url, audioData: data)
-
-        handleUploadFinished(
-            result, sessionId: sessionId, blockNumber: number, shouldPaste: shouldPaste)
-    }
-
-    private func handleUploadFinished(
-        _ result: UploadResult, sessionId: String, blockNumber: Int, shouldPaste: Bool
-    ) {
-        switch result {
-        case .success(let transcript, blockNumber: _):
-            transcriptStore.addTranscript(number: blockNumber, transcript: transcript)
-
-            print("🎯 Block #\(blockNumber): \(transcript ?? "nil")")
-
-            break
-
-        case .failure(let error):
-            transcriptStore.addError(number: blockNumber, error: error.localizedDescription)
-
-            print("Upload error: \(error)")
-
-            break
+    private func begin(opening: [Float]?) {
+        preview.close()
+        let language = selectedLanguage
+        let active = Dictation(voice: opening != nil) { samples in
+            try await LocalCohere.shared.transcribe(samples: samples, language: language)
         }
-
-        // Check if we have all transcripts now
-        print("--> hasAllResults: \(transcriptStore.hasAllResults())")
-        if transcriptStore.hasAllResults() {
-            Task {
-                await handleAllUploaded(sessionId: sessionId, shouldPaste: shouldPaste)
-            }
-        }
-    }
-
-    private func handleAllUploaded(sessionId: String, shouldPaste: Bool) async {
-        let duration = samplesStore.totalDuration
-
-        // Get paragraphs from transcript store
-        let joined = transcriptStore.getText()
-
-        let success = !transcriptStore.hasError
-
-        // Add to history, there should be the number of the final block
-        if let finalNumber = transcriptStore.finalNumber {
-            let entry = HistoryEntry(
-                sessionId: sessionId,
-                blockCount: finalNumber,
-                transcription: joined,
-                state: success ? .success : .failed,
-                timestamp: Date(),
-                duration: duration
-            )
-
-            historyManager.setEntry(entry)
-        }
-
-        if success {
-            print("🎉 All transcripts have been received and processed!")
+        session = active
+        if let opening {
+            active.append(opening, probability: 1)
         } else {
-            print("❌ All transcripts received but some failed to process")
-
-            DispatchQueue.main.async { [weak self] in
-                self?.lastError =
-                    self?.transcriptStore.lastError ?? "Some transcripts failed to process"
-
-                globalAppDelegate?.activateAfterError()
-            }
+            SoundEffectManager.shared.playStartSound()
         }
-
-        // Reset the state and copy to clipboard
-        DispatchQueue.main.async { [weak self] in
-            print("success: \(success)")
-            print("shouldPaste: \(shouldPaste)")
-
-            if success {
-                copyAndInsert(joined, shouldPaste: shouldPaste)
-            }
-
-            self?.setIdleState()
+        state = .recording
+        engine?.visualizing = true
+        spectrumData.reset()
+        globalWindowManager.showRecordingWindow()
+        if UserDefaults.standard.bool(forKey: UserDefaultsKeys.lowerSystemVolumeWhileRecording) {
+            volume.lowerSystemVolumeForRecording()
         }
     }
 
-    // MARK: - Paragraphs
-
-    internal func startNewParagraph() {
-        if state != .recording {
-            return
-        }
-
-        guard let sessionId = self.sessionId else {
-            return
-        }
-
-        samplesStore.finishSegment()
-
-        let index = finishBlock(sessionId: sessionId, isFinal: false)
-        self.isStartingParagraph = true
-        transcriptStore.addParagraphAt(index)
-
-        // Play newline sound when starting a new paragraph
+    private func startNewParagraph() {
+        guard state == .recording else { return }
+        session?.paragraph()
+        isStartingParagraph = true
         SoundEffectManager.shared.playNewlineSound()
     }
 
-    private func setIdleState() {
-        self.state = .idle
+    private func endCapture() {
+        emptyCheck?.cancel()
+        checkTask?.cancel()
+        commands.reset()
+        engine?.visualizing = false
+        volume.restoreSystemVolume()
+        warning = nil
+        if !listening || !wantsListener { closeMicrophone() }
+        if session?.voice == false { SoundEffectManager.shared.playEndSound() }
+    }
+
+    func stopRecording() {
+        guard state == .recording else { return }
+        finalize()
+    }
+
+    private func finalize(candidate: Int? = nil, ending: String? = nil, draft: String? = nil) {
+        guard state == .recording, let active = session else { return }
+        endCapture()
+        state = .transcribing
+        active.finish(candidate: candidate, ending: ending)
+        process(active, draft: draft)
+    }
+
+    private func discard() {
+        if state == .recording { endCapture() }
+        if session?.voice == true { cancellations += 1 }
+        finalTask?.cancel()
+        session?.cancel()
+        setIdle()
+    }
+
+    private func setIdle() {
+        session = nil
+        finalTask = nil
+        state = .idle
         globalWindowManager.hideRecordingWindow()
-
-        hotkeyManager.isRecording = false
+        commands.reset(quietFrames: quietFrames)
+        prepareListener()
     }
 
-    // MARK: - Retrying
+    // MARK: - Results and retries
 
-    func retryUpload(sessionId: String, lastBlockIndex: Int) {
-        print("block count: \(lastBlockIndex)")
+    private var selectedLanguage: String {
+        UserDefaults.standard.string(forKey: UserDefaultsKeys.selectedLanguageCode) ?? "auto"
+    }
 
-        guard state == .idle else {
-            print("Cannot retry upload - recording manager is not idle")
-            return
-        }
-
-        // Construct paths for all audio files
-        var audioPaths: [URL] = []
-        for i in 0...lastBlockIndex {
-            let url = createAudioURL(sessionId, i)
-            print("reading: \(url)")
-            if FileManager.default.fileExists(atPath: url.path) {
-                audioPaths.append(url)
+    private func process(_ active: Dictation, retry: Bool = false, draft: String? = nil) {
+        finalTask = Task { [weak self] in
+            do {
+                let text = try await active.transcript(retry: retry)
+                guard let self, !Task.isCancelled, self.session === active else { return }
+                self.deliver(text, active: active, retry: retry, draft: draft)
+                self.setIdle()
+            } catch {
+                guard let self, !Task.isCancelled, self.session === active else { return }
+                self.failed = active
+                self.setIdle()
+                self.reportError("You can retry this recording in Settings → History until you quit. \(error.localizedDescription)")
             }
         }
+    }
 
-        // Return if no files found
-        guard !audioPaths.isEmpty else {
-            print("No audio files found for session \(sessionId)")
-            return
+    private func deliver(_ raw: String, active: Dictation, retry: Bool, draft: String?) {
+        guard !raw.isEmpty else { return }
+        var text = raw
+        if active.voice {
+            switch mode.output(raw, ending: active.ending, draft: draft, retry: retry) {
+            case .discard:
+                return
+            case .review(let body, let title):
+                preview.show(body, title: title)
+                return
+            case .commit(let body):
+                text = body
+            }
         }
+        historyManager.setEntry(HistoryEntry(
+            sessionId: active.id, blockCount: max(0, active.blockCount - 1),
+            transcription: text, state: .success, timestamp: Date(), duration: active.duration))
+        copyAndInsert(text, action: .dictation(voice: active.voice, retry: retry))
+    }
 
-        // Print the paths
-        print("Found audio files:")
-        for path in audioPaths {
-            print("- \(path.path)")
-        }
+    private func reportError(_ message: String) {
+        lastError = message
+        globalAppDelegate?.activateAfterError()
+    }
 
-        self.state = .transcribing
+    func forgetFailedRecording() { failed = nil }
+
+    func retryFailedRecording() {
+        guard state == .idle, let failed else { return }
+        startRetry()
+        self.failed = nil
+        session = failed
+        process(failed, retry: true)
+    }
+
+    private func startRetry() {
+        preparation?.cancel()
+        checkTask?.cancel()
+        commands.reset()
+        state = .transcribing
         globalWindowManager.showRecordingWindow()
+    }
 
-        transcriptStore.reset()
-        transcriptStore.finalNumber = lastBlockIndex
-
-        Task {
-            await withTaskGroup(of: Void.self) { group in
-                for (index, path) in audioPaths.enumerated() {
-                    let isLast = index == audioPaths.count - 1
-                    group.addTask {
-                        await self.uploadBlockFile(
-                            sessionId: sessionId, number: index, url: path, isFinal: isLast,
-                            shouldPaste: false)
-                    }
+    /// Older versions wrote one AAC per block, indexed from zero.
+    func retryRecording(_ entry: HistoryEntry) {
+        guard state == .idle, entry.state == .failed, entry.blockCount >= 0 else { return }
+        let sessionId = entry.sessionId
+        let lastBlockIndex = entry.blockCount
+        startRetry()
+        let language = selectedLanguage
+        finalTask = Task { [weak self] in
+            let store = TranscriptStore()
+            do {
+                for index in 0...lastBlockIndex {
+                    let url = createAudioURL(sessionId, index)
+                    let text = try await LocalCohere.shared.transcribe(audioURL: url, language: language)
+                    try Task.checkCancellation()
+                    store.addTranscript(number: index, transcript: text, overlap: index > 0)
                 }
+                guard let self, !Task.isCancelled else { return }
+                let text = store.getText()
+                self.historyManager.setEntry(HistoryEntry(
+                    sessionId: sessionId, blockCount: lastBlockIndex, transcription: text,
+                    state: .success, timestamp: Date(), duration: entry.duration))
+                copyAndInsert(text, action: .copy)
+                self.setIdle()
+            } catch {
+                guard let self, !Task.isCancelled else { return }
+                self.setIdle()
+                self.reportError(error.localizedDescription)
             }
         }
     }
+}
+
+private struct RecordingError: LocalizedError {
+    var errorDescription: String?
+    init(_ message: String) { errorDescription = message }
 }

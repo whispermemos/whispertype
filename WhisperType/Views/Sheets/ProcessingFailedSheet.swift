@@ -16,12 +16,9 @@ struct ProcessingFailedSheet: View {
                 Text("Processing failed")
                     .font(.headline)
 
-                Text(
-                    "The recording failed to process, likely due to a networking issue. You can retry processing in Settings → History."
-                        + (error.isEmpty ? "" : "\n\n\(error)")
-                )
-                .multilineTextAlignment(.center)
-                .foregroundColor(.secondary)
+                Text(error)
+                    .multilineTextAlignment(.center)
+                    .foregroundColor(.secondary)
             }
 
             Toggle(

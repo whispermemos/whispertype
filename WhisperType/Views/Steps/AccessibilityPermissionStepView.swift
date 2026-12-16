@@ -8,18 +8,6 @@ struct AccessibilityPermissionStepView: View {
     let onBack: () -> Void
     let onContinue: () -> Void
 
-    private func checkAccessibilityAccess() -> Bool {
-        let checkOptPrompt = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as NSString
-        let options = [checkOptPrompt: true]
-        return AXIsProcessTrustedWithOptions(options as CFDictionary?)
-    }
-
-    private func openSystemPreferences() {
-        let prefpaneUrl = URL(
-            string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!
-        NSWorkspace.shared.open(prefpaneUrl)
-    }
-
     var body: some View {
         VStack {
             Spacer()
@@ -46,11 +34,8 @@ struct AccessibilityPermissionStepView: View {
                         accessibilityGranted
                             ? "✔︎ Accessibility access granted" : "Request accessibility access"
                     ) {
-                        let granted = checkAccessibilityAccess()
-                        if !granted {
-                            //                            openSystemPreferences()
-                            copyAndInsert("", shouldPaste: true)
-                        }
+                        let prompt = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
+                        accessibilityGranted = AXIsProcessTrustedWithOptions([prompt: true] as CFDictionary)
                     }
                     .disabled(accessibilityGranted)
                 }
@@ -110,11 +95,11 @@ struct AccessibilityPermissionStepView: View {
             .frame(width: 400)
         }
         .onAppear {
-            accessibilityGranted = checkAccessibilityAccess()
+            accessibilityGranted = AXIsProcessTrusted()
 
             // Start timer to check accessibility access
             timer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { _ in
-                let granted = checkAccessibilityAccess()
+                let granted = AXIsProcessTrusted()
                 if granted {
                     accessibilityGranted = true
                     timer?.invalidate()

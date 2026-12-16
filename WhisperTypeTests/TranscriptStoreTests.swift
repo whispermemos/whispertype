@@ -13,6 +13,14 @@ final class TranscriptStoreTests: XCTestCase {
         store = nil
         super.tearDown()
     }
+
+    func testOverlapPreservesSpacesAtBothEndsOfTheComparisonWindow() {
+        let left = String(repeating: "a", count: 151)
+        let right = String(repeating: "b", count: 151)
+        store.addTranscript(number: 0, transcript: "Before \(left) overlap")
+        store.addTranscript(number: 1, transcript: "overlap \(right) after", overlap: true)
+        XCTAssertEqual(store.getText(), "Before \(left) overlap \(right) after.")
+    }
     
     func testGetParagraphsWithManualParagraphs() {
         store.addTranscript(number: 0, transcript: "hello")

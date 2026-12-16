@@ -18,7 +18,7 @@ struct WelcomeStepView: View {
                     DevBadge()
                 }
 
-                Text("It lets you type by speaking by pressing a global keyboard shortcut.")
+                Text("Dictate into any app using a shortcut or your voice. Transcription runs on this Mac.")
                     .multilineTextAlignment(.center)
                     .foregroundColor(.secondary)
 

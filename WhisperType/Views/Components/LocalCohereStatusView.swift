@@ -1,11 +1,5 @@
 import SwiftUI
 
-/*
- * Shows where the on-this-Mac Cohere model is: not downloaded yet, downloading (with a progress bar),
- * ready or failed. Used by ApiKeyForm in Settings and by the onboarding download step (ModelDownloadStepView).
- * Pure view: the state and progress come from LocalCohereStatus.
- */
-
 struct LocalCohereStatusView: View {
     let state: LocalCohereStatus.State
     let progress: Double
