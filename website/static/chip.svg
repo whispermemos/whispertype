@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="160" height="106" viewBox="0 0 160 106">
+  <defs>
+    <linearGradient id="edge" x2=".9" y2="1">
+      <stop stop-color="#bccae2"/>
+      <stop offset=".26" stop-color="#8d9bc0"/>
+      <stop offset=".45" stop-color="#e7edff"/>
+      <stop offset=".58" stop-color="#fff"/>
+      <stop offset="1" stop-color="#8593bd"/>
+    </linearGradient>
+    <linearGradient id="pin">
+      <stop stop-color="#8696bb"/>
+      <stop offset=".32" stop-color="#dbe4ff"/>
+      <stop offset=".62" stop-color="#bdc7e4"/>
+      <stop offset="1" stop-color="#8798c3"/>
+    </linearGradient>
+    <rect id="leg" width="5.5" height="12" rx="2" fill="url(#pin)"/>
+    <g id="row">
+      <use href="#leg" x="55"/>
+      <use href="#leg" x="65"/>
+      <use href="#leg" x="75"/>
+      <use href="#leg" x="85"/>
+      <use href="#leg" x="95"/>
+    </g>
+    <linearGradient id="surface" x1="0" y1="0" x2=".65" y2="1">
+      <stop stop-color="#70baff"/>
+      <stop offset=".34" stop-color="#2775f9"/>
+      <stop offset=".68" stop-color="#5445ec"/>
+      <stop offset="1" stop-color="#8a56fa"/>
+    </linearGradient>
+    <linearGradient id="shine" x1=".2" y1=".1" x2=".85" y2=".9">
+      <stop stop-color="#ffffff" stop-opacity=".85"/>
+      <stop offset=".5" stop-color="#ffffff" stop-opacity=".05"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity=".42"/>
+    </linearGradient>
+    <filter id="shadow" x="-40%" y="-40%" width="180%" height="190%">
+      <feDropShadow dx="0" dy="5" stdDeviation="5" flood-color="#2643a0" flood-opacity=".21"/>
+      <feDropShadow dx="0" dy="1.5" stdDeviation=".8" flood-color="#334797" flood-opacity=".22"/>
+    </filter>
+  </defs>
+  <g filter="url(#shadow)">
+    <use href="#row" x="2.25" y="12"/>
+    <use href="#row" x="2.25" y="12" transform="rotate(90 80 50)"/>
+    <use href="#row" x="2.25" y="12" transform="rotate(180 80 50)"/>
+    <use href="#row" x="2.25" y="12" transform="rotate(270 80 50)"/>
+    <rect x="49" y="19" width="62" height="62" rx="11" fill="url(#edge)" stroke="#8f9bbe"/>
+    <rect x="50" y="19" width="60" height="60" rx="10" fill="#e1e9fa" stroke="white"/>
+    <rect x="53" y="22" width="54" height="54" rx="8" fill="url(#surface)" stroke="#6054de"/>
+    <rect x="54" y="23" width="52" height="52" rx="7" stroke="url(#shine)" stroke-width="1.5" fill="none"/>
+    <path fill="#fff" d="M60 49c13-1 10-17 16-9 5 7 5-12 9-7 3 4 2 15 15 16-13 1-12 12-15 16-4 5-4-14-9-7-6 8-3-8-16-9"/>
+  </g>
+</svg>
